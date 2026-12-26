@@ -4,11 +4,13 @@ import { AuditView } from './components/AuditView';
 import { CalculatorsView } from './components/CalculatorsView';
 import { ProductionView } from './components/ProductionView';
 import { ReportModal } from './components/ReportModal';
+import { V22View } from './components/V22View';
 
-type TabId = 'studio' | 'audit' | 'calc' | 'prod';
+type TabId = 'studio' | 'v22' | 'audit' | 'calc' | 'prod';
 
 const NAV_TABS: { id: TabId; label: string }[] = [
   { id: 'studio', label: '3D Studio' },
+  { id: 'v22', label: 'V22 · T00–T11' },
   { id: 'audit', label: 'Lỗi P0–P2' },
   { id: 'calc', label: 'GT2 & W08' },
   { id: 'prod', label: 'Sản xuất & G1' },
@@ -30,8 +32,8 @@ export default function App() {
           ThingBot HG-1
         </button>
 
-        {/* Zone 2: 4 concise single-line nav links */}
-        <nav className="flex items-center gap-6 text-sm font-medium">
+        {/* Zone 2: concise single-line nav links */}
+        <nav className="flex items-center gap-5 text-sm font-medium">
           {NAV_TABS.map((t) => (
             <button
               key={t.id}
@@ -62,6 +64,8 @@ export default function App() {
       <main className="flex-1 min-h-0 overflow-auto">
         {tab === 'studio' ? (
           <Viewport3D className="w-full h-full" />
+        ) : tab === 'v22' ? (
+          <V22View />
         ) : tab === 'audit' ? (
           <AuditView />
         ) : tab === 'calc' ? (

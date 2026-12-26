@@ -22,8 +22,13 @@ import {
   Partial16Handle,
   RepoPart,
 } from '../scene/loadPartial16';
+import {
+  buildV22MechanicalRobot,
+  V22MechHandle,
+  V22MechKinematics,
+} from '../scene/buildV22Mechanical';
 
-type ViewMode = 'partial16' | 'coupon' | 'envelope';
+type ViewMode = 'v22clean' | 'partial16' | 'coupon' | 'envelope';
 
 interface Viewport3DProps {
   className?: string;
@@ -47,16 +52,20 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const handlesRef = useRef<SceneHandles | null>(null);
   const partial16Ref = useRef<Partial16Handle | null>(null);
+  const v22Ref = useRef<V22MechHandle | null>(null);
   const requestRenderRef = useRef<() => void>(() => {});
   const cameraGoalRef = useRef<{
     pos: THREE.Vector3;
     target: THREE.Vector3;
   } | null>(null);
 
-  const [mode, setMode] = useState<ViewMode>('partial16');
+  const [mode, setMode] = useState<ViewMode>('v22clean');
   const [plate, setPlate] = useState<PlateId>(1);
   const [showDefects, setShowDefects] = useState(true);
   const [showOpenBudget, setShowOpenBudget] = useState(false);
+  const [showKeepout, setShowKeepout] = useState(true);
+  const [casterYaw, setCasterYaw] = useState(0);
+  const [dischargeTick, setDischargeTick] = useState(0);
 
   // Partial-16 interactive state
   const [repoLoading, setRepoLoading] = useState(true);
@@ -66,8 +75,8 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
   const [explode, setExplode] = useState(0);
   const [mast, setMast] = useState(0);
   const [chuteAngle, setChuteAngle] = useState(82);
-  const [flagArm, setFlagArm] = useState(-90);
-  const [showShell, setShowShell] = useState(true);
+  const [flagArm, setFlagArm] = useState(0);
+  const [showShell, setShowShell] = useState(false);
   const [showField, setShowField] = useState(false);
   const [showRepoEnv, setShowRepoEnv] = useState(false);
   const [showMechanisms, setShowMechanisms] = useState(false);
@@ -91,8 +100,11 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
     beltS: number;
     wheelAngle: number;
     rollerAngle: number;
+    casterYaw: number;
+    dischargePhase: number;
+    showKeepout: boolean;
   }>({
-    mode: 'partial16',
+    mode: 'v22clean',
     playing: true,
     explode: 0,
     explodeTarget: 0,
@@ -100,11 +112,14 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
     mastTarget: 0,
     chuteAngle: 82,
     chuteTarget: 82,
-    flagArm: -90,
-    flagTarget: -90,
+    flagArm: 0,
+    flagTarget: 0,
     beltS: 0,
     wheelAngle: 0,
     rollerAngle: 0,
+    casterYaw: 0,
+    dischargePhase: 0,
+    showKeepout: true,
   });
 
   // Sync UI state -> refs + scene visibility
@@ -116,6 +131,8 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
     a.mastTarget = mast / 100;
     a.chuteTarget = chuteAngle;
     a.flagTarget = flagArm;
+    a.casterYaw = (casterYaw * Math.PI) / 180;
+    a.showKeepout = showKeepout;
 
     const h = handlesRef.current;
     if (h) {
@@ -128,6 +145,14 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
       h.defectHighlights.forEach((m) => {
         m.visible = mode === 'coupon' && plate === 1 && showDefects;
       });
+    }
+    const v22 = v22Ref.current;
+    if (v22) {
+      v22.root.visible = mode === 'v22clean';
+      v22.setShowShell(showShell);
+      v22.setShowField(showField);
+      v22.setShowEnvelope(showRepoEnv);
+      v22.setShowKeepout(showKeepout);
     }
     const p16 = partial16Ref.current;
     if (p16) {
@@ -148,6 +173,8 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
     plate,
     showDefects,
     showOpenBudget,
+    showKeepout,
+    casterYaw,
     playing,
     explode,
     mast,
@@ -157,6 +184,13 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
     showField,
     showRepoEnv,
   ]);
+
+  useEffect(() => {
+    if (dischargeTick > 0) {
+      animStateRef.current.dischargePhase = 0.01;
+      requestRenderRef.current();
+    }
+  }, [dischargeTick]);
 
   const goToPreset = (key: keyof typeof CAMERA_PRESETS) => {
     const p = CAMERA_PRESETS[key];
@@ -240,6 +274,13 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
     handles.envelopeGroup.visible = false;
     handlesRef.current = handles;
 
+    // Build clean, physically connected HG-1 V22 mechanical assembly (DEFAULT!)
+    const v22 = buildV22MechanicalRobot();
+    v22.root.visible = animStateRef.current.mode === 'v22clean';
+    v22.setShowKeepout(animStateRef.current.showKeepout);
+    scene.add(v22.root);
+    v22Ref.current = v22;
+
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.target.set(...CAMERA_PRESETS.repoIso.target);
     controls.enableDamping = !isSoftwareGl;
@@ -307,6 +348,21 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
       rollerAngle: 0,
     };
 
+    const v22Kin: V22MechKinematics = {
+      playing: true,
+      beltS: 0,
+      driveSpeed: 0,
+      turnRate: 0,
+      casterYawRad: 0,
+      chuteAngleDeg: 82,
+      flagArmDeg: 0,
+      mastExtMm: 0,
+      dischargePhase: 0,
+      explode: 0,
+      wheelAngleL: 0,
+      wheelAngleR: 0,
+    };
+
     function afterDraw(cb: () => void) {
       const gl = renderer.getContext() as WebGL2RenderingContext;
       const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
@@ -361,7 +417,47 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
           }
         }
 
-        // Smooth kinematics for partial-16 assembly
+        // Smooth kinematics for V22 clean mechanical assembly
+        const v22 = v22Ref.current;
+        if (v22 && a.mode === 'v22clean') {
+          const k = isSoftwareGl ? 1 : 1 - Math.exp(-8 * dt);
+          const dampVal = (cur: number, tgt: number) => {
+            if (Math.abs(cur - tgt) > 0.001) {
+              animating = true;
+              return cur + (tgt - cur) * k;
+            }
+            return tgt;
+          };
+          a.explode = dampVal(a.explode, a.explodeTarget);
+          a.mast = dampVal(a.mast, a.mastTarget);
+          a.chuteAngle = dampVal(a.chuteAngle, a.chuteTarget);
+          a.flagArm = dampVal(a.flagArm, a.flagTarget);
+
+          if (a.playing && !isSoftwareGl) {
+            a.beltS = (a.beltS + dt * 220) % 512; // 0.22 m/s nominal target!
+            a.wheelAngle += dt * 7.38; // ~0.24 m/s on Ø65 mm wheel
+            animating = true;
+          }
+          if (a.dischargePhase > 0) {
+            a.dischargePhase += dt * 0.85;
+            if (a.dischargePhase >= 1) a.dischargePhase = 0;
+            else animating = true;
+          }
+
+          v22Kin.playing = a.playing;
+          v22Kin.beltS = a.beltS;
+          v22Kin.casterYawRad = a.casterYaw;
+          v22Kin.chuteAngleDeg = a.chuteAngle;
+          v22Kin.flagArmDeg = a.flagArm;
+          v22Kin.mastExtMm = a.mast * 260;
+          v22Kin.dischargePhase = a.dischargePhase;
+          v22Kin.explode = a.explode;
+          v22Kin.wheelAngleL = a.wheelAngle;
+          v22Kin.wheelAngleR = a.wheelAngle;
+          v22.applyKinematics(v22Kin);
+        }
+
+        // Smooth kinematics for legacy partial-16 assembly (read-only comparison)
         const p16 = partial16Ref.current;
         if (p16 && a.mode === 'partial16') {
           const k = isSoftwareGl ? 1 : 1 - Math.exp(-8 * dt);
@@ -474,6 +570,7 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
       renderer.domElement.removeEventListener('webglcontextrestored', onRestored);
       controls.dispose();
       handles.dispose();
+      v22Ref.current?.dispose();
       partial16Ref.current?.dispose();
       envTex.dispose();
       renderer.dispose();
@@ -491,22 +588,26 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
       {/* Minimal top-left spec badge (zero backdrop-filter, zero pills) */}
       <div className="pointer-events-none absolute top-4 left-4 z-10 rounded-lg border border-slate-300/90 bg-[#F8FAFC]/95 px-3.5 py-2.5 text-[#0F172A] shadow-sm">
         <div className="text-xs font-semibold tracking-tight">
-          {mode === 'partial16'
-            ? `Mô hình gốc repo (partial-16 · ${repoPartsCount || 345} chi tiết)`
-            : mode === 'coupon'
-              ? `Coupon P17-E · Mặt ${plate} / 3 (256 × 256 mm)`
-              : 'Mockup Bao hình P17-D · Không phải STL 362 chi tiết'}
+          {mode === 'v22clean'
+            ? 'HG-1 V22 (Sạch) · Đã khép kín truyền động & bỏ chi tiết rác'
+            : mode === 'partial16'
+              ? `Mô hình gốc repo (partial-16 · ${repoPartsCount || 345} chi tiết)`
+              : mode === 'coupon'
+                ? `Coupon P17-E · Mặt ${plate} / 3 (256 × 256 mm)`
+                : 'Mockup Bao hình P17-D · Không phải STL 362 chi tiết'}
         </div>
         <div className="mt-0.5 text-[11px] text-slate-600 tabular-nums">
-          {mode === 'partial16'
-            ? 'CHỈ THAM KHẢO — KHÔNG PHẢI baseline P17-D · Nhấp chi tiết để soi thông số'
-            : mode === 'coupon'
-              ? plate === 1
-                ? '14 thân · Fit caster · Vùng đỏ = biên 0,30 mm lỗi trên E07a/shim'
-                : plate === 2
-                  ? '4 thân · E02 CAD (1 khối liền thay voxel 5 khối) · E03 · E04×2'
-                  : '4 thân · Máng dây U cong R30 (E06a–d)'
-              : 'Gập 290×454×289 mm · CG [0,19; 145,33; −27,94] · SIM_UNCALIBRATED'}
+          {mode === 'v22clean'
+            ? 'Đai kín GT2 512 (C=220) · Đảo chiều m1.0 20:28 · Tay cờ 0° thẳng đứng · Cóc đôi + cáp động · Caster Ø56 sạch vách'
+            : mode === 'partial16'
+              ? 'ĐỐI CHỨNG CŨ (còn FAST*, 7 cụm lơ lửng, hở DRSH 14,5 mm, cờ lật ngang)'
+              : mode === 'coupon'
+                ? plate === 1
+                  ? '14 thân · Fit caster · Vùng đỏ = biên 0,30 mm lỗi trên E07a/shim'
+                  : plate === 2
+                    ? '4 thân · E02 CAD (1 khối liền thay voxel 5 khối) · E03 · E04×2'
+                    : '4 thân · Máng dây U cong R30 (E06a–d)'
+                : 'Gập 290×454×289 mm · CG [0,19; 145,33; −27,94] · SIM_UNCALIBRATED'}
         </div>
       </div>
 
@@ -583,7 +684,7 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
       {/* Unified collapsible bottom control dock */}
       <div className="absolute bottom-5 left-1/2 z-10 -translate-x-1/2 max-w-[min(960px,95vw)] flex flex-col items-center">
         <div className="mb-1.5 flex items-center gap-1.5">
-          {dockOpen && mode === 'partial16' && (
+          {dockOpen && (mode === 'v22clean' || mode === 'partial16') && (
             <button
               onClick={() => setShowMechanisms((v) => !v)}
               className="flex items-center gap-1.5 rounded-md border border-slate-300 bg-[#F8FAFC]/95 px-3 py-1 text-[11px] font-medium text-slate-700 shadow-sm hover:bg-white whitespace-nowrap"
@@ -602,11 +703,11 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
         </div>
 
         {/* Mechanism sliders drawer attached right above main dock */}
-        {dockOpen && mode === 'partial16' && showMechanisms && (
-          <div className="mb-2 grid w-full grid-cols-2 md:grid-cols-4 gap-3 rounded-xl border border-slate-300 bg-[#F8FAFC]/96 px-4 py-2.5 text-[11px] shadow-md">
+        {dockOpen && (mode === 'v22clean' || mode === 'partial16') && showMechanisms && (
+          <div className="mb-2 grid w-full grid-cols-2 md:grid-cols-5 gap-3 rounded-xl border border-slate-300 bg-[#F8FAFC]/96 px-4 py-2.5 text-[11px] shadow-md">
             <label className="space-y-1">
               <div className="flex justify-between font-medium text-slate-700">
-                <span>Tách lớp (Explode)</span>
+                <span>Tách lớp</span>
                 <span className="font-mono tabular-nums">{explode}%</span>
               </div>
               <input
@@ -620,7 +721,7 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
             </label>
             <label className="space-y-1">
               <div className="flex justify-between font-medium text-slate-700">
-                <span>Cột leo (Mast)</span>
+                <span>Cột leo {mode === 'v22clean' ? '(KHÓA)' : ''}</span>
                 <span className="font-mono tabular-nums">{mast}%</span>
               </div>
               <input
@@ -639,7 +740,7 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
               </div>
               <input
                 type="range"
-                min={-12}
+                min={mode === 'v22clean' ? -58 : -12}
                 max={82}
                 value={chuteAngle}
                 onChange={(e) => setChuteAngle(Number(e.target.value))}
@@ -653,13 +754,29 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
               </div>
               <input
                 type="range"
-                min={-90}
-                max={0}
+                min={mode === 'v22clean' ? 0 : -90}
+                max={mode === 'v22clean' ? 95 : 0}
                 value={flagArm}
                 onChange={(e) => setFlagArm(Number(e.target.value))}
                 className="w-full"
               />
             </label>
+            {mode === 'v22clean' && (
+              <label className="space-y-1">
+                <div className="flex justify-between font-medium text-slate-700">
+                  <span>Xoay caster</span>
+                  <span className="font-mono tabular-nums">{casterYaw}°</span>
+                </div>
+                <input
+                  type="range"
+                  min={-180}
+                  max={180}
+                  value={casterYaw}
+                  onChange={(e) => setCasterYaw(Number(e.target.value))}
+                  className="w-full"
+                />
+              </label>
+            )}
           </div>
         )}
 
@@ -669,7 +786,22 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
             <div className="flex items-center rounded-lg bg-slate-200/80 p-0.5">
               <button
                 onClick={() => {
+                  setMode('v22clean');
+                  setFlagArm(0);
+                  goToPreset('repoIso');
+                }}
+                className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                  mode === 'v22clean'
+                    ? 'bg-white text-[#1D4ED8] shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                V22 Sạch
+              </button>
+              <button
+                onClick={() => {
                   setMode('partial16');
+                  setFlagArm(-90);
                   goToPreset('repoIso');
                 }}
                 className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
@@ -678,7 +810,7 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Repo gốc (345)
+                Repo cũ (345)
               </button>
               <button
                 onClick={() => {
@@ -704,21 +836,44 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Bao hình P17-D
+                Bao P17-D
               </button>
             </div>
 
             <div className="h-5 w-px bg-slate-300" />
 
-            {mode === 'partial16' ? (
+            {mode === 'v22clean' || mode === 'partial16' ? (
               <>
                 <button
                   onClick={() => setPlaying((v) => !v)}
                   className="flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 whitespace-nowrap"
                 >
                   {playing ? <Pause size={12} /> : <Play size={12} />}
-                  {playing ? 'Dừng' : 'Chạy đai'}
+                  {playing ? 'Dừng' : 'Chạy'}
                 </button>
+                {mode === 'v22clean' && (
+                  <>
+                    <button
+                      onClick={() => {
+                        if (chuteAngle > 0) setChuteAngle(-19);
+                        setDischargeTick((t) => t + 1);
+                      }}
+                      className="rounded-md border border-emerald-400 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100 whitespace-nowrap"
+                    >
+                      Xả 1 bóng (S3)
+                    </button>
+                    <button
+                      onClick={() => setShowKeepout((v) => !v)}
+                      className={`rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                        showKeepout
+                          ? 'border-emerald-400 bg-emerald-50 text-emerald-800'
+                          : 'border-slate-300 bg-white text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      Ø56
+                    </button>
+                  </>
+                )}
                 <button
                   onClick={() => setShowShell((v) => !v)}
                   className={`rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${

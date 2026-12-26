@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { buildFanrocFieldScene } from './field';
+import { paddlePoseV22 } from '../domain/transmission';
 
 export interface RepoPart {
   id: string;
@@ -57,6 +59,7 @@ export interface Partial16Handle {
     field: boolean;
     envelope: boolean;
   }) => void;
+  setR07Offset: (dxMm: number, dzMm: number) => void;
   highlightPart: (partId: string | null) => void;
   dispose: () => void;
 }
@@ -281,12 +284,16 @@ function getPbrProps(p: RepoPart): {
   };
 }
 
-export async function loadPartial16Assembly(): Promise<Partial16Handle> {
+export async function loadPartial16Assembly(
+  useCandidateTransform?: (base: RepoModelData) => RepoModelData
+): Promise<Partial16Handle> {
   const res = await fetch('/repo/model.json');
   if (!res.ok) {
     throw new Error(`Không tải được /repo/model.json (${res.status})`);
   }
-  const data = (await res.json()) as RepoModelData;
+  const rawData = (await res.json()) as RepoModelData;
+  const data = useCandidateTransform ? useCandidateTransform(rawData) : rawData;
+  const isCandidate = Boolean(useCandidateTransform);
 
   const disposables: { dispose: () => void }[] = [];
   const track = <T extends { dispose: () => void }>(d: T): T => {
@@ -298,9 +305,11 @@ export async function loadPartial16Assembly(): Promise<Partial16Handle> {
   const robot = new THREE.Group();
   root.add(robot);
 
-  const field = new THREE.Group();
+  const fanrocField = buildFanrocFieldScene();
+  const field = fanrocField.group;
   field.visible = false;
   root.add(field);
+  track(fanrocField);
 
   const meshes = new Map<string, THREE.Mesh>();
   const basePos = new Map<string, THREE.Vector3>();
@@ -400,39 +409,7 @@ export async function loadPartial16Assembly(): Promise<Partial16Handle> {
   envBox.visible = false;
   robot.add(envBox);
 
-  // Arena / Field reference from original index.html
-  const addFieldBox = (
-    sx: number,
-    sy: number,
-    sz: number,
-    x: number,
-    y: number,
-    z: number,
-    c: number
-  ) => {
-    const m = new THREE.Mesh(
-      track(new THREE.BoxGeometry(sx, sy, sz)),
-      track(new THREE.MeshStandardMaterial({ color: c, roughness: 0.88 }))
-    );
-    m.position.set(x, y, z);
-    m.receiveShadow = true;
-    field.add(m);
-  };
-  addFieldBox(2400, 4, 2400, 0, -2, 300, 0xb9d2c0);
-  addFieldBox(400, 160, 400, -700, 80, 700, 0x8a9a5b);
-  addFieldBox(360, 8, 40, -700, 15, 505, 0x2e7d32);
-  addFieldBox(360, 8, 40, -700, 95, 505, 0x43a047);
-  addFieldBox(360, 8, 40, -700, 130, 505, 0x66bb6a);
-  addFieldBox(600, 4, 600, 750, 2, 700, 0xe67e22);
-  const bar = new THREE.Mesh(
-    track(new THREE.CylinderGeometry(10, 10, 1300, 20)),
-    track(new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.78, roughness: 0.3 }))
-  );
-  bar.rotation.z = Math.PI / 2;
-  bar.position.set(0, 650, -125);
-  field.add(bar);
-  addFieldBox(20, 650, 20, -650, 325, -125, 0x475569);
-  addFieldBox(20, 650, 20, 650, 325, -125, 0x475569);
+  // Full T01 FANROC 2026-2027 arena is attached via buildFanrocFieldScene() above.
 
   // Selected part highlight material
   const highlightMat = track(
@@ -494,9 +471,15 @@ export async function loadPartial16Assembly(): Promise<Partial16Handle> {
         m.rotation.x = -st.rollerAngle;
       } else if (p.anim?.startsWith('paddle')) {
         const idx = Number(p.anim.slice(6));
-        const pose = paddlePose((st.beltS + idx * 64) % 512);
-        m.position.set(0, pose.y, pose.z);
-        m.rotation.x = pose.rot * DEG;
+        if (isCandidate) {
+          const pose = paddlePoseV22((st.beltS + idx * 64) % 512);
+          m.position.set(0, pose.y, pose.z);
+          m.rotation.x = pose.rotDeg * DEG;
+        } else {
+          const pose = paddlePose((st.beltS + idx * 64) % 512);
+          m.position.set(0, pose.y, pose.z);
+          m.rotation.x = pose.rot * DEG;
+        }
       } else if ((p.anim === 'chute' || p.anim === 'gate') && p.pivot) {
         _tmpPiv.set(p.pivot[0], p.pivot[1], p.pivot[2]);
         const ang = (82 - st.chuteAngle) * DEG;
@@ -529,6 +512,7 @@ export async function loadPartial16Assembly(): Promise<Partial16Handle> {
     revision: data.revision,
     applyKinematics,
     setGroupVisibility,
+    setR07Offset: (dxMm: number, dzMm: number) => fanrocField.setR07Offset(dxMm, dzMm),
     highlightPart,
     dispose: () => {
       disposables.forEach((d) => d.dispose());

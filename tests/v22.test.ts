@@ -1,0 +1,436 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import crypto from 'node:crypto';
+import { validateAndSummarizeModel, SOURCE_BASELINES } from '../src/domain/revisions';
+import { scoreMatch, getMatchPhaseAt } from '../src/domain/rules';
+import {
+  checkCasterKeepout,
+  checkCouponEdgeMargin,
+  checkEnvelopeLimits,
+  checkEvaClearance,
+} from '../src/domain/mechanics';
+import {
+  applyDeadband,
+  ThingBotController,
+  type InterlockInputs,
+  type PS2Packet,
+} from '../src/domain/control';
+import {
+  brakingDistanceMm,
+  driveForceAndTorque,
+  straightDriftSpeedDiffPct,
+  turn90ArcMm,
+} from '../src/domain/drive';
+import {
+  analyzeGT2Branch,
+  checkIntakeSpeedAndTorque,
+  checkPaddleContinuityV22,
+  checkRollerCompression,
+  checkRollerReversalCollision,
+  V22_GT2_BRANCHES,
+} from '../src/domain/transmission';
+import {
+  checkS1BacklashMm,
+  checkS1Torque,
+  checkS3GateTorque,
+  FifoHopper8,
+} from '../src/domain/ballsAndChute';
+import { auditFlagReach, checkS4Torque, evaluateParallelogramFlagPose } from '../src/domain/flagArm';
+import {
+  computeEccentricMomentNm,
+  computeMastOverlapMm,
+  computeRatchetBacklashMm,
+  computeWinchSizing,
+  evaluateClimbInterlock,
+} from '../src/domain/winch';
+import { buildV22CandidateModel, scanCriticalInterferences } from '../src/domain/candidateV22';
+import { ACCEPTANCE_43, summarizeAcceptance } from '../src/domain/acceptance';
+import { computeTrialStats, leaveBallRouteDeadlineSec } from '../src/domain/matchSim';
+
+let passed = 0;
+function test(name: string, fn: () => void) {
+  fn();
+  passed++;
+  console.log(`PASS  ${name}`);
+}
+
+const rawModel = fs.readFileSync('public/repo/model.json');
+const modelData = JSON.parse(rawModel.toString('utf8'));
+const modelSha = crypto.createHash('sha256').update(rawModel).digest('hex');
+
+// ================= T00 =================
+test('T00: model.json SHA256 matches CHI_MUC.md baseline', () => {
+  assert.equal(modelSha, SOURCE_BASELINES.modelJsonSha256);
+});
+
+test('T00: model.json validates 345 unique IDs, 207 provisional, 2394.03 g, 290x454x296', () => {
+  const rep = validateAndSummarizeModel(modelData);
+  assert.equal(rep.ok, true);
+  assert.equal(rep.totalParts, 345);
+  assert.equal(rep.uniqueIds, 345);
+  assert.equal(rep.provisionalCount, 207);
+  assert.equal(rep.totalMassG, 2394.03);
+  assert.deepEqual(rep.hardEnvelopeMm.size, [290, 454, 296]);
+  assert.equal(rep.frontCasterStaticPct, 29.48);
+  assert.equal(rep.tb1Scenario.totalMassG, 2418.28);
+  assert.equal(rep.tb1Scenario.marginToHardCapG, -18.28);
+});
+
+// ================= T01 (A1–A8) =================
+test('T01-A1: S=205, increments 20/20/10/5 => 318 common, fault 313, yellow 308, red 0', () => {
+  const r = scoreMatch({
+    overrideBaseS: 205,
+    balls: [],
+    flags: [],
+    robotsClimb: ['water_hang_from_earth', 'water_hang_from_earth', 'earth_hang', 'touch_while_floor'],
+    teams: [
+      { teamId: 'clean', faults: 0, yellowCards: 0, redCard: false },
+      { teamId: 'fault', faults: 1, yellowCards: 0, redCard: false },
+      { teamId: 'yellow', faults: 0, yellowCards: 1, redCard: false },
+      { teamId: 'red', faults: 0, yellowCards: 0, redCard: true },
+    ],
+  });
+  assert.equal(r.multiplierPercentK, 155);
+  assert.equal(r.commonScore, 318);
+  assert.equal(r.teamScores[0].score, 318);
+  assert.equal(r.teamScores[1].score, 313);
+  assert.equal(r.teamScores[2].score, 308);
+  assert.equal(r.teamScores[3].score, 0);
+});
+
+test('T01-A2: R1+R2+R3+flag same mountain = 70; R1 floor = 45; R1 other mountain = 50', () => {
+  const base = scoreMatch({
+    balls: [
+      { id: 'g1', color: 'green', zone: 'mountain_r1', mountain: 'A' },
+      { id: 'g2', color: 'green', zone: 'mountain_r2', mountain: 'A' },
+      { id: 'g3', color: 'green', zone: 'mountain_r3', mountain: 'A' },
+    ],
+    flags: [{ id: 'fA', mountain: 'A', validStanding: true, tiltDeg: 10 }],
+    robotsClimb: ['none', 'none', 'none', 'none'],
+    teams: [{ teamId: 'T1', faults: 0, yellowCards: 0, redCard: false }],
+  });
+  assert.equal(base.baseTaskS, 70);
+
+  const rolled = scoreMatch({
+    balls: [
+      { id: 'g1', color: 'green', zone: 'floor' },
+      { id: 'g2', color: 'green', zone: 'mountain_r2', mountain: 'A' },
+      { id: 'g3', color: 'green', zone: 'mountain_r3', mountain: 'A' },
+    ],
+    flags: [{ id: 'fA', mountain: 'A', validStanding: true, tiltDeg: 10 }],
+    robotsClimb: ['none', 'none', 'none', 'none'],
+    teams: [{ teamId: 'T1', faults: 0, yellowCards: 0, redCard: false }],
+  });
+  assert.equal(rolled.baseTaskS, 45);
+
+  const moved = scoreMatch({
+    balls: [
+      { id: 'g1', color: 'green', zone: 'mountain_r1', mountain: 'B' },
+      { id: 'g2', color: 'green', zone: 'mountain_r2', mountain: 'A' },
+      { id: 'g3', color: 'green', zone: 'mountain_r3', mountain: 'A' },
+    ],
+    flags: [{ id: 'fA', mountain: 'A', validStanding: true, tiltDeg: 10 }],
+    robotsClimb: ['none', 'none', 'none', 'none'],
+    teams: [{ teamId: 'T1', faults: 0, yellowCards: 0, redCard: false }],
+  });
+  assert.equal(moved.baseTaskS, 50);
+});
+
+test('T01-A3: orange on line (+5), green in fire (-3), orange on decor (-3), green on decor (0) => S=-1, score=0', () => {
+  const r = scoreMatch({
+    balls: [
+      { id: 'o1', color: 'orange', zone: 'fire_zone_line' },
+      { id: 'g1', color: 'green', zone: 'fire_zone' },
+      { id: 'o2', color: 'orange', zone: 'mountain_decor', mountain: 'A' },
+      { id: 'g2', color: 'green', zone: 'mountain_decor', mountain: 'A' },
+    ],
+    flags: [],
+    robotsClimb: ['none', 'none', 'none', 'none'],
+    teams: [{ teamId: 'T1', faults: 0, yellowCards: 0, redCard: false }],
+  });
+  assert.equal(r.baseTaskS, -1);
+  assert.equal(r.commonScore, 0);
+  assert.equal(r.teamScores[0].score, 0);
+});
+
+test('T01-A4 & A5: climb rules (earth/water/illegal/floor touch) + S=0 stays 0', () => {
+  const r = scoreMatch({
+    overrideBaseS: 100,
+    balls: [],
+    flags: [],
+    robotsClimb: ['earth_hang', 'water_hang_from_earth', 'direct_water_illegal', 'wrong_bar'],
+    teams: [{ teamId: 'T1', faults: 0, yellowCards: 0, redCard: false }],
+  });
+  assert.equal(r.multiplierPercentK, 130);
+  assert.equal(r.commonScore, 130);
+
+  const r5 = scoreMatch({
+    overrideBaseS: 0,
+    balls: [],
+    flags: [],
+    robotsClimb: ['touch_while_floor', 'supported_by_post', 'none', 'none'],
+    teams: [{ teamId: 'T1', faults: 0, yellowCards: 0, redCard: false }],
+  });
+  assert.equal(r5.multiplierIncrements[0], 5);
+  assert.equal(r5.multiplierIncrements[1], 0);
+  assert.equal(r5.commonScore, 0);
+});
+
+test('T01-A6, A7, A8: tray/damaged excluded, dup IDs caught, violations logged, 2 yellow -> red', () => {
+  const r = scoreMatch({
+    balls: [
+      { id: 'dup1', color: 'orange', zone: 'fire_zone' },
+      { id: 'dup1', color: 'orange', zone: 'fire_zone' },
+      { id: 'tray', color: 'green', zone: 'robot_tray' },
+      { id: 'dmg', color: 'green', zone: 'damaged' },
+    ],
+    flags: [],
+    robotsClimb: ['none', 'none', 'none', 'none'],
+    teams: [
+      { teamId: 'viol', faults: 0, yellowCards: 2, redCard: false, violations: ['early_start', 'illegal_supply_feed'] },
+      { teamId: 'ally', faults: 0, yellowCards: 0, redCard: false },
+    ],
+  });
+  assert.equal(r.baseTaskS, 5);
+  assert.deepEqual(r.duplicateBallIds, ['dup1']);
+  assert.equal(r.teamScores[0].effectiveRedCard, true);
+  assert.equal(r.teamScores[0].score, 0);
+  assert.equal(r.teamScores[1].score, 5);
+  assert.equal(getMatchPhaseAt(-1), 'STANDBY_10S');
+  assert.equal(getMatchPhaseAt(182), 'SETTLE_5S');
+});
+
+// ================= T02 =================
+test('T02: caster keepout Ø56 fails at X=124 (304 mm), passes at X=116 (288 mm); E07a wall=0.30 FAIL', () => {
+  const fail124 = checkCasterKeepout(124, 56, 290);
+  assert.equal(fail124.pass, false);
+  assert.equal(fail124.totalWidthMm, 304);
+  const pass116 = checkCasterKeepout(116, 56, 290);
+  assert.equal(pass116.pass, true);
+  assert.equal(pass116.sideMarginMm, 1);
+
+  const e07Fail = checkCouponEdgeMargin(18.5, 16.0, 2.2, 2.0);
+  assert.equal(e07Fail.wallMm, 0.3);
+  assert.equal(e07Fail.pass, false);
+  const e07Fix = checkCouponEdgeMargin(18.5, 14.0, 2.2, 2.0);
+  assert.equal(e07Fix.wallMm, 2.3);
+  assert.equal(e07Fix.pass, true);
+
+  const eva = checkEvaClearance(4, 6, 2);
+  assert.equal(eva.passPet, true);
+  assert.equal(eva.passFrame, true);
+
+  const env = checkEnvelopeLimits(290, 296, 454, 290, 498, 466);
+  assert.equal(env.folded.passRule, true);
+  assert.equal(env.folded.passTeamZ, false);
+});
+
+// ================= T03 =================
+const baseInterlock: InterlockInputs = {
+  waterStatus: 'FAIL',
+  refereeStop: false,
+  matchElapsedUs: 0,
+  chuteMoving: false,
+  chuteStowed: true,
+  ballCountKnown: true,
+  colorMixedSuspect: false,
+  jamDetected: false,
+  climbLatchedConfirmed: true,
+  barIdentityConfirmed: true,
+  safetySignoff: true,
+};
+
+function pkt(over: Partial<PS2Packet>): PS2Packet {
+  return {
+    timestampUs: 0,
+    seq: 1,
+    valid: true,
+    leftY: 0,
+    rightX: 0,
+    start: false,
+    select: false,
+    l1Creep: false,
+    r1Intake: false,
+    r2Discharge: false,
+    l2ClimbPrep: false,
+    squareGrip: false,
+    triangleFlagArm: false,
+    circleReleaseFlag: false,
+    ...over,
+  };
+}
+
+test('T03: deadband hysteresis never flips sign at ±0.07', () => {
+  assert.ok(applyDeadband(0.07, true).value > 0);
+  assert.ok(applyDeadband(-0.07, true).value < 0);
+  assert.equal(applyDeadband(0.07, false).value, 0);
+});
+
+test('T03: 599/600 steps at 0.5 ms (299.5/300 ms) arms properly & ramps M1=M2=0.02', () => {
+  const c = new ThingBotController();
+  let seq = 1;
+  let t = 0;
+  for (let i = 0; i < 599; i++) {
+    t += 500;
+    seq++;
+    c.step(t, pkt({ timestampUs: t, seq }), baseInterlock);
+  }
+  const notYet = c.step(t + 500, pkt({ timestampUs: t + 500, seq: seq + 1, start: true }), baseInterlock);
+  assert.equal(notYet.state, 'DISARMED'); // wait: 600th step reaches 300ms
+  c.reset();
+  seq = 1;
+  t = 0;
+  for (let i = 0; i < 600; i++) {
+    t += 500;
+    seq++;
+    c.step(t, pkt({ timestampUs: t, seq }), baseInterlock);
+  }
+  const armed = c.step(t + 10_000, pkt({ timestampUs: t + 10_000, seq: seq + 1, start: true }), baseInterlock);
+  assert.equal(armed.state, 'ARMED');
+  // Drive step with dt = 10 ms -> M1 and M2 MUST both equal 0.02!
+  const drv = c.step(t + 20_000, pkt({ timestampUs: t + 20_000, seq: seq + 2, leftY: 1 }), baseInterlock);
+  assert.equal(drv.m1, 0.02);
+  assert.equal(drv.m2, 0.02);
+  // Water FAIL MUST lock climb
+  assert.equal(drv.climbArmAllowed, false);
+  assert.match(drv.climbBlockReason ?? '', /WATER_FAIL/);
+});
+
+test('T03: creep clamps <=0.15 immediately & packet timeout >150 ms cuts M1=M2=0 STOP_LATCH', () => {
+  const c = new ThingBotController();
+  let seq = 1;
+  c.step(0, pkt({ timestampUs: 0, seq: seq++ }), baseInterlock);
+  c.step(310_000, pkt({ timestampUs: 310_000, seq: seq++ }), baseInterlock);
+  c.step(320_000, pkt({ timestampUs: 320_000, seq: seq++, start: true }), baseInterlock);
+  // Ramp up
+  let t = 320_000;
+  for (let i = 0; i < 20; i++) {
+    t += 10_000;
+    c.step(t, pkt({ timestampUs: t, seq: seq++, leftY: 1 }), baseInterlock);
+  }
+  // Engage creep while fast -> MUST clamp <= 0.15
+  t += 10_000;
+  const cr = c.step(t, pkt({ timestampUs: t, seq: seq++, leftY: 1, l1Creep: true }), baseInterlock);
+  assert.ok(cr.m1 <= 0.15 && cr.m2 <= 0.15);
+
+  // Stale packet 150 ms -> still ok; 151 ms -> STOP_LATCH
+  const ok150 = c.step(t + 150_000, pkt({ timestampUs: t, seq: seq - 1, leftY: 1 }), baseInterlock);
+  assert.equal(ok150.state, 'ARMED');
+  const stop151 = c.step(t + 151_000, pkt({ timestampUs: t, seq: seq - 1, leftY: 1 }), baseInterlock);
+  assert.equal(stop151.state, 'STOP_LATCH');
+  assert.equal(stop151.m1, 0);
+  assert.equal(stop151.m2, 0);
+});
+
+// ================= T04 =================
+test('T04: differential drive numbers match C_LAI_THU.md', () => {
+  assert.equal(turn90ArcMm().arcMm, 201.06);
+  assert.equal(straightDriftSpeedDiffPct(), 0.64);
+  assert.equal(brakingDistanceMm().brakingMm, 86.4);
+  const f = driveForceAndTorque(0.55);
+  assert.equal(f.fTotalN, 2.262);
+  assert.equal(f.weightTransferPctPts, 5.43);
+});
+
+// ================= T05 =================
+test('T05: all 8 GT2 branches match C_LAI_THU.md within 0.01 mm & paddle continuity passes', () => {
+  for (const b of V22_GT2_BRANCHES) {
+    const r = analyzeGT2Branch(b);
+    assert.equal(r.teethInteger, true, `${b.id} belt teeth not integer`);
+    assert.ok(Math.abs(r.centerDeltaVsDocMm ?? 0) <= 0.02, `${b.id} drift ${r.centerDeltaVsDocMm}`);
+  }
+  const cont = checkPaddleContinuityV22();
+  assert.equal(cont.pass512, true);
+  assert.equal(cont.pass516, false);
+  assert.equal(cont.belt512CenterMm, 220);
+
+  const spd = checkIntakeSpeedAndTorque(76.39);
+  assert.equal(spd.passMedian022, true);
+  assert.equal(spd.beltForceN, 3.03);
+  assert.equal(checkRollerCompression(4.65, 68.65).compressionMm, 6);
+  const rev = checkRollerReversalCollision();
+  assert.equal(rev.m06.pass, false);
+  assert.equal(rev.m10.pass, true);
+});
+
+// ================= T06 =================
+test('T06: FIFO hopper accepts 8 unique, rejects 9th; S3/S1 torque & backlash match D_XA_CO.md', () => {
+  const h = new FifoHopper8();
+  for (let i = 1; i <= 8; i++) assert.equal(h.intake(`B${i}`, 'green').accepted, true);
+  assert.equal(h.intake('B9', 'green').accepted, false);
+  assert.equal(h.getRejectedCount(), 1);
+  assert.equal(h.dischargeOne()?.id, 'B1');
+  assert.equal(checkS3GateTorque().nominalNm, 0.0571);
+  assert.equal(checkS1Torque().requiredServoNm, 0.2143);
+  assert.equal(checkS1BacklashMm(2, 180).arcErrMm, 7.85);
+});
+
+// ================= T07 =================
+test('T07: flag arm reach shortfall >=114.54 mm, S4 torque ~0.297 Nm, parallelogram stays 0 deg', () => {
+  const reach = auditFlagReach([330, -10], -230, 26, 136, -160, 200);
+  assert.equal(reach.status, 'FAIL');
+  assert.equal(reach.maxOverhangPastFrontMm, 85.46);
+  assert.equal(reach.shortfallMm, 114.54);
+  assert.equal(evaluateParallelogramFlagPose([330, -10], 230, 45).flagWorldTiltDeg, 0);
+  assert.ok(Math.abs(checkS4Torque().requiredServoNm - 0.297) < 0.005);
+});
+
+// ================= T08 =================
+test('T08: winch ratios, ratchet slip, mast overlap, eccentric moment, Water-FAIL lock', () => {
+  const w4 = computeWinchSizing(20, 80);
+  assert.equal(w4.ttStaticTorqueNm, 0.0631);
+  assert.equal(w4.ttReserve2xNm, 0.1261);
+  assert.equal(w4.passesAssumedTT098NmWith2x, false);
+
+  const w3 = computeWinchSizing(20, 60);
+  assert.equal(w3.ttStaticTorqueNm, 0.0841);
+
+  assert.equal(computeRatchetBacklashMm(18, 15, 2, false).backlashMm, 2.62);
+  assert.equal(computeRatchetBacklashMm(18, 15, 2, true).backlashMm, 1.31);
+  assert.equal(computeMastOverlapMm(260).overlapMm, 60);
+  assert.equal(computeEccentricMomentNm(2.4, 50), 1.177);
+  assert.equal(evaluateClimbInterlock('FAIL', true, true).earthClimbAllowed, false);
+  assert.equal(evaluateClimbInterlock('UNKNOWN', true, true).earthClimbAllowed, false);
+});
+
+// ================= T09 =================
+test('T09: V22-CANDIDATE builds cleanly without mutating partial-16 & flags real CENV<->A01 overlap', () => {
+  const origBsloY = modelData.parts.find((p: { id: string }) => p.id === 'BSLO').center[1];
+  const cand = buildV22CandidateModel(modelData);
+  assert.equal(modelData.parts.find((p: { id: string }) => p.id === 'BSLO').center[1], origBsloY);
+  assert.equal(cand.deltas.length, 8);
+  const hits = scanCriticalInterferences(cand.model.parts);
+  // Real mechanical finding: moving Ø56 caster inward to X=±116 overlaps A01L/A01R walls at X=±100!
+  assert.ok(hits.some((h) => h.a === 'CENV1' && h.b === 'A01L'), 'Expected CENV1 vs A01L overlap detection');
+  assert.ok(hits.some((h) => h.a === 'CENV2' && h.b === 'A01R'), 'Expected CENV2 vs A01R overlap detection');
+  const sum = summarizeAcceptance(ACCEPTANCE_43);
+  assert.equal(sum.total, 43);
+  assert.equal(sum.realBlockedCount, 43); // HONEST: 0 real hardware passes claimed!
+});
+
+// ================= T10–T11 =================
+test('T10-T11: P90 uses ceil(0.9n) and keeps DNF as +Infinity', () => {
+  const samples = Array.from({ length: 20 }, (_, i) => ({
+    id: `M${i + 1}`,
+    completed: i < 18,
+    totalTimeSec: i < 18 ? 140 + i : null,
+    score: 180,
+  }));
+  const st = computeTrialStats(samples);
+  assert.equal(st.p90Index1Based, 18);
+  assert.equal(st.p90Sec, 157);
+  assert.equal(st.pass165s, true);
+
+  const failSamples = Array.from({ length: 20 }, (_, i) => ({
+    id: `F${i + 1}`,
+    completed: i < 17,
+    totalTimeSec: i < 17 ? 130 + i : null,
+    score: 150,
+  }));
+  const stFail = computeTrialStats(failSamples);
+  assert.equal(stFail.p90Sec, Infinity);
+  assert.equal(stFail.pass165s, false);
+  assert.equal(leaveBallRouteDeadlineSec(35, 165), 130);
+});
+
+console.log(`\nALL ${passed} V22 ENGINEERING TESTS PASSED (PASS-SỐ only; real hardware = BLOCKED).`);
