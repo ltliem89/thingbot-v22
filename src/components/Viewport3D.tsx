@@ -1,0 +1,851 @@
+import { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import {
+  ChevronDown,
+  ChevronUp,
+  Pause,
+  Play,
+  RotateCcw,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
+import {
+  buildThingBotScene,
+  PlateId,
+  SceneHandles,
+} from '../scene/buildScene';
+import {
+  KinematicsState,
+  loadPartial16Assembly,
+  Partial16Handle,
+  RepoPart,
+} from '../scene/loadPartial16';
+
+type ViewMode = 'partial16' | 'coupon' | 'envelope';
+
+interface Viewport3DProps {
+  className?: string;
+}
+
+const CAMERA_PRESETS: Record<
+  string,
+  { pos: [number, number, number]; target: [number, number, number] }
+> = {
+  repoIso: { pos: [430, 340, 520], target: [0, 185, -10] },
+  repoFront: { pos: [0, 210, 620], target: [0, 185, -10] },
+  repoSide: { pos: [620, 210, -10], target: [0, 185, -10] },
+  repoTop: { pos: [0, 740, 1], target: [0, 140, -10] },
+  couponIso: { pos: [215, 225, 245], target: [0, 4, 0] },
+  couponTop: { pos: [0, 355, 1], target: [0, 0, 0] },
+  envelopeIso: { pos: [430, 340, 470], target: [0, 180, 0] },
+  envelopeSide: { pos: [540, 190, 0], target: [0, 180, 0] },
+};
+
+export function Viewport3D({ className = '' }: Viewport3DProps) {
+  const mountRef = useRef<HTMLDivElement | null>(null);
+  const handlesRef = useRef<SceneHandles | null>(null);
+  const partial16Ref = useRef<Partial16Handle | null>(null);
+  const requestRenderRef = useRef<() => void>(() => {});
+  const cameraGoalRef = useRef<{
+    pos: THREE.Vector3;
+    target: THREE.Vector3;
+  } | null>(null);
+
+  const [mode, setMode] = useState<ViewMode>('partial16');
+  const [plate, setPlate] = useState<PlateId>(1);
+  const [showDefects, setShowDefects] = useState(true);
+  const [showOpenBudget, setShowOpenBudget] = useState(false);
+
+  // Partial-16 interactive state
+  const [repoLoading, setRepoLoading] = useState(true);
+  const [repoError, setRepoError] = useState<string | null>(null);
+  const [repoPartsCount, setRepoPartsCount] = useState(0);
+  const [playing, setPlaying] = useState(true);
+  const [explode, setExplode] = useState(0);
+  const [mast, setMast] = useState(0);
+  const [chuteAngle, setChuteAngle] = useState(82);
+  const [flagArm, setFlagArm] = useState(-90);
+  const [showShell, setShowShell] = useState(true);
+  const [showField, setShowField] = useState(false);
+  const [showRepoEnv, setShowRepoEnv] = useState(false);
+  const [showMechanisms, setShowMechanisms] = useState(false);
+  const [selectedPart, setSelectedPart] = useState<RepoPart | null>(null);
+
+  const [dockOpen, setDockOpen] = useState(true);
+  const [contextLost, setContextLost] = useState(false);
+
+  // Mutable ref read inside animation loop without rebuilding WebGL
+  const animStateRef = useRef<{
+    mode: ViewMode;
+    playing: boolean;
+    explode: number;
+    explodeTarget: number;
+    mast: number;
+    mastTarget: number;
+    chuteAngle: number;
+    chuteTarget: number;
+    flagArm: number;
+    flagTarget: number;
+    beltS: number;
+    wheelAngle: number;
+    rollerAngle: number;
+  }>({
+    mode: 'partial16',
+    playing: true,
+    explode: 0,
+    explodeTarget: 0,
+    mast: 0,
+    mastTarget: 0,
+    chuteAngle: 82,
+    chuteTarget: 82,
+    flagArm: -90,
+    flagTarget: -90,
+    beltS: 0,
+    wheelAngle: 0,
+    rollerAngle: 0,
+  });
+
+  // Sync UI state -> refs + scene visibility
+  useEffect(() => {
+    const a = animStateRef.current;
+    a.mode = mode;
+    a.playing = playing;
+    a.explodeTarget = explode / 100;
+    a.mastTarget = mast / 100;
+    a.chuteTarget = chuteAngle;
+    a.flagTarget = flagArm;
+
+    const h = handlesRef.current;
+    if (h) {
+      h.couponGroup.visible = mode === 'coupon';
+      h.plateGroups[1].visible = mode === 'coupon' && plate === 1;
+      h.plateGroups[2].visible = mode === 'coupon' && plate === 2;
+      h.plateGroups[3].visible = mode === 'coupon' && plate === 3;
+      h.envelopeGroup.visible = mode === 'envelope';
+      h.openBudgetMesh.visible = mode === 'envelope' && showOpenBudget;
+      h.defectHighlights.forEach((m) => {
+        m.visible = mode === 'coupon' && plate === 1 && showDefects;
+      });
+    }
+    const p16 = partial16Ref.current;
+    if (p16) {
+      p16.root.visible = mode === 'partial16';
+      p16.setGroupVisibility({
+        shell: showShell,
+        field: showField,
+        envelope: showRepoEnv,
+      });
+    }
+    if (mode !== 'partial16') {
+      setSelectedPart(null);
+      p16?.highlightPart(null);
+    }
+    requestRenderRef.current();
+  }, [
+    mode,
+    plate,
+    showDefects,
+    showOpenBudget,
+    playing,
+    explode,
+    mast,
+    chuteAngle,
+    flagArm,
+    showShell,
+    showField,
+    showRepoEnv,
+  ]);
+
+  const goToPreset = (key: keyof typeof CAMERA_PRESETS) => {
+    const p = CAMERA_PRESETS[key];
+    cameraGoalRef.current = {
+      pos: new THREE.Vector3(...p.pos),
+      target: new THREE.Vector3(...p.target),
+    };
+    requestRenderRef.current();
+  };
+
+  useEffect(() => {
+    const mount = mountRef.current;
+    if (!mount) return;
+
+    const isSoftwareGl = (() => {
+      const gl = document.createElement('canvas').getContext('webgl2');
+      if (!gl) return true;
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
+      const gpu = String(gl.getParameter(param));
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+    })();
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xe6ebf0);
+    scene.fog = new THREE.Fog(0xe6ebf0, 1250, 3800);
+
+    const width = mount.clientWidth || 1280;
+    const height = mount.clientHeight || 720;
+    const camera = new THREE.PerspectiveCamera(42, width / height, 2, 8000);
+    camera.position.set(...CAMERA_PRESETS.repoIso.pos);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: !isSoftwareGl,
+      powerPreference: 'high-performance',
+    });
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = !isSoftwareGl;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.setSize(width, height);
+    mount.appendChild(renderer.domElement);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = envTex;
+    pmrem.dispose();
+
+    // Balanced 3-point studio lighting rig
+    const hemi = new THREE.HemisphereLight(0xdbeafe, 0xcbd5e1, 0.92);
+    scene.add(hemi);
+
+    const key = new THREE.DirectionalLight(0xfff4e0, 1.85);
+    key.position.set(380, 560, 360);
+    key.castShadow = !isSoftwareGl;
+    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.camera.near = 60;
+    key.shadow.camera.far = 1800;
+    const d = 420;
+    key.shadow.camera.left = -d;
+    key.shadow.camera.right = d;
+    key.shadow.camera.top = d;
+    key.shadow.camera.bottom = -d;
+    key.shadow.bias = -0.0005;
+    key.shadow.normalBias = 0.05;
+    scene.add(key);
+
+    const rim = new THREE.DirectionalLight(0x93c5fd, 0.72);
+    rim.position.set(-360, 260, -400);
+    scene.add(rim);
+
+    // Build Coupon P17-E + Envelope P17-D scenes
+    const handles = buildThingBotScene(
+      scene,
+      renderer.capabilities.getMaxAnisotropy()
+    );
+    handles.couponGroup.visible = false;
+    handles.envelopeGroup.visible = false;
+    handlesRef.current = handles;
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(...CAMERA_PRESETS.repoIso.target);
+    controls.enableDamping = !isSoftwareGl;
+    controls.dampingFactor = 0.08;
+    controls.minDistance = 85;
+    controls.maxDistance = 3200;
+    controls.maxPolarAngle = Math.PI * 0.495;
+    controls.update();
+
+    if (!isSoftwareGl) {
+      renderer.compile(scene, camera);
+    }
+
+    // Raycaster for clicking any of the 345 original parts
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let downPos: { x: number; y: number } | null = null;
+
+    const onPointerDown = (e: PointerEvent) => {
+      downPos = { x: e.clientX, y: e.clientY };
+    };
+    const onPointerUp = (e: PointerEvent) => {
+      if (!downPos) return;
+      const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+      downPos = null;
+      if (dist > 4) return;
+      const p16 = partial16Ref.current;
+      if (!p16 || animStateRef.current.mode !== 'partial16') return;
+
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(
+        p16.pickables.filter((m) => m.visible),
+        false
+      );
+      if (hits.length > 0) {
+        const part = hits[0].object.userData.part as RepoPart;
+        p16.highlightPart(part.id);
+        setSelectedPart(part);
+      } else {
+        p16.highlightPart(null);
+        setSelectedPart(null);
+      }
+      requestRender();
+    };
+    renderer.domElement.addEventListener('pointerdown', onPointerDown);
+    renderer.domElement.addEventListener('pointerup', onPointerUp);
+
+    let frameId = 0;
+    let renderBusy = false;
+    let renderDirty = false;
+    let disposed = false;
+    let lastTime = performance.now();
+
+    const kinPayload: KinematicsState = {
+      explode: 0,
+      mast: 0,
+      chuteAngle: 82,
+      gate: 0,
+      flagArm: -90,
+      beltS: 0,
+      wheelAngle: 0,
+      rollerAngle: 0,
+    };
+
+    function afterDraw(cb: () => void) {
+      const gl = renderer.getContext() as WebGL2RenderingContext;
+      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+      const poll = () => {
+        if (disposed) {
+          if (sync) gl.deleteSync(sync);
+          return;
+        }
+        const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
+        if (state === gl.UNSIGNALED) {
+          frameId = window.setTimeout(poll, 5);
+        } else {
+          if (sync) gl.deleteSync(sync);
+          frameId = window.setTimeout(cb, 80);
+        }
+      };
+      frameId = window.setTimeout(poll, 5);
+    }
+
+    function requestRender() {
+      if (disposed) return;
+      if (renderBusy) {
+        renderDirty = true;
+        return;
+      }
+      renderBusy = true;
+      frameId = requestAnimationFrame((now) => {
+        if (disposed) return;
+        renderDirty = false;
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+        lastTime = now;
+
+        const a = animStateRef.current;
+        let animating = false;
+
+        // Smooth exponential damping for camera presets
+        if (cameraGoalRef.current) {
+          const { pos, target } = cameraGoalRef.current;
+          const k = isSoftwareGl ? 1 : 1 - Math.exp(-7 * dt);
+          camera.position.lerp(pos, k);
+          controls.target.lerp(target, k);
+          if (
+            camera.position.distanceTo(pos) < 1.0 &&
+            controls.target.distanceTo(target) < 1.0
+          ) {
+            camera.position.copy(pos);
+            controls.target.copy(target);
+            cameraGoalRef.current = null;
+          } else {
+            animating = true;
+          }
+        }
+
+        // Smooth kinematics for partial-16 assembly
+        const p16 = partial16Ref.current;
+        if (p16 && a.mode === 'partial16') {
+          const k = isSoftwareGl ? 1 : 1 - Math.exp(-8 * dt);
+          const dampVal = (cur: number, tgt: number) => {
+            if (Math.abs(cur - tgt) > 0.001) {
+              animating = true;
+              return cur + (tgt - cur) * k;
+            }
+            return tgt;
+          };
+          a.explode = dampVal(a.explode, a.explodeTarget);
+          a.mast = dampVal(a.mast, a.mastTarget);
+          a.chuteAngle = dampVal(a.chuteAngle, a.chuteTarget);
+          a.flagArm = dampVal(a.flagArm, a.flagTarget);
+
+          if (a.playing && !isSoftwareGl) {
+            a.beltS = (a.beltS + dt * 115) % 512;
+            a.wheelAngle += dt * 1.4;
+            a.rollerAngle += dt * 4.5;
+            animating = true;
+          }
+
+          kinPayload.explode = a.explode;
+          kinPayload.mast = a.mast;
+          kinPayload.chuteAngle = a.chuteAngle;
+          kinPayload.flagArm = a.flagArm;
+          kinPayload.beltS = a.beltS;
+          kinPayload.wheelAngle = a.wheelAngle;
+          kinPayload.rollerAngle = a.rollerAngle;
+          kinPayload.gate = a.chuteAngle < 25 ? 0.85 : 0;
+          p16.applyKinematics(kinPayload);
+        }
+
+        controls.update();
+        renderer.render(scene, camera);
+
+        const done = () => {
+          renderBusy = false;
+          if (!disposed && (renderDirty || animating)) requestRender();
+        };
+        if (isSoftwareGl) afterDraw(done);
+        else done();
+      });
+    }
+
+    requestRenderRef.current = requestRender;
+
+    // Load original repo model.json asynchronously
+    loadPartial16Assembly()
+      .then((p16) => {
+        if (disposed) {
+          p16.dispose();
+          return;
+        }
+        partial16Ref.current = p16;
+        p16.root.visible = animStateRef.current.mode === 'partial16';
+        scene.add(p16.root);
+        setRepoPartsCount(p16.totalParts);
+        setRepoLoading(false);
+        requestRender();
+      })
+      .catch((err) => {
+        if (disposed) return;
+        setRepoError(err instanceof Error ? err.message : String(err));
+        setRepoLoading(false);
+      });
+
+    const onControlsChange = () => requestRender();
+    const onControlsStart = () => {
+      cameraGoalRef.current = null;
+    };
+    controls.addEventListener('change', onControlsChange);
+    controls.addEventListener('start', onControlsStart);
+
+    const onLost = (e: Event) => {
+      e.preventDefault();
+      setContextLost(true);
+    };
+    const onRestored = () => {
+      setContextLost(false);
+      requestRender();
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onLost);
+    renderer.domElement.addEventListener('webglcontextrestored', onRestored);
+
+    const resizeObserver = new ResizeObserver(() => {
+      const w = mount.clientWidth;
+      const h = mount.clientHeight;
+      if (w > 0 && h > 0) {
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+        requestRender();
+      }
+    });
+    resizeObserver.observe(mount);
+
+    requestRender();
+
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(frameId);
+      clearTimeout(frameId);
+      resizeObserver.disconnect();
+      renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+      renderer.domElement.removeEventListener('pointerup', onPointerUp);
+      controls.removeEventListener('change', onControlsChange);
+      controls.removeEventListener('start', onControlsStart);
+      renderer.domElement.removeEventListener('webglcontextlost', onLost);
+      renderer.domElement.removeEventListener('webglcontextrestored', onRestored);
+      controls.dispose();
+      handles.dispose();
+      partial16Ref.current?.dispose();
+      envTex.dispose();
+      renderer.dispose();
+      if (mount.contains(renderer.domElement)) {
+        mount.removeChild(renderer.domElement);
+      }
+    };
+  }, []);
+
+  return (
+    <div className={`relative w-full h-full overflow-hidden bg-[#E6EBF0] ${className}`}>
+      {/* Isolated WebGL mount container */}
+      <div ref={mountRef} className="w-full h-full" />
+
+      {/* Minimal top-left spec badge (zero backdrop-filter, zero pills) */}
+      <div className="pointer-events-none absolute top-4 left-4 z-10 rounded-lg border border-slate-300/90 bg-[#F8FAFC]/95 px-3.5 py-2.5 text-[#0F172A] shadow-sm">
+        <div className="text-xs font-semibold tracking-tight">
+          {mode === 'partial16'
+            ? `Mô hình gốc repo (partial-16 · ${repoPartsCount || 345} chi tiết)`
+            : mode === 'coupon'
+              ? `Coupon P17-E · Mặt ${plate} / 3 (256 × 256 mm)`
+              : 'Mockup Bao hình P17-D · Không phải STL 362 chi tiết'}
+        </div>
+        <div className="mt-0.5 text-[11px] text-slate-600 tabular-nums">
+          {mode === 'partial16'
+            ? 'CHỈ THAM KHẢO — KHÔNG PHẢI baseline P17-D · Nhấp chi tiết để soi thông số'
+            : mode === 'coupon'
+              ? plate === 1
+                ? '14 thân · Fit caster · Vùng đỏ = biên 0,30 mm lỗi trên E07a/shim'
+                : plate === 2
+                  ? '4 thân · E02 CAD (1 khối liền thay voxel 5 khối) · E03 · E04×2'
+                  : '4 thân · Máng dây U cong R30 (E06a–d)'
+              : 'Gập 290×454×289 mm · CG [0,19; 145,33; −27,94] · SIM_UNCALIBRATED'}
+        </div>
+      </div>
+
+      {/* Selected Part Inspector (only appears when user clicks a part) */}
+      {mode === 'partial16' && selectedPart && (
+        <div className="absolute top-4 right-4 z-10 w-72 rounded-lg border border-slate-300 bg-[#F8FAFC]/96 p-3.5 text-xs text-[#0F172A] shadow-md">
+          <div className="flex items-start justify-between gap-2 border-b border-slate-200 pb-2">
+            <div>
+              <div className="font-mono text-[11px] font-semibold text-[#1D4ED8]">
+                {selectedPart.id}
+              </div>
+              <div className="font-semibold leading-snug">{selectedPart.name}</div>
+            </div>
+            <button
+              onClick={() => {
+                setSelectedPart(null);
+                partial16Ref.current?.highlightPart(null);
+                requestRenderRef.current();
+              }}
+              aria-label="Đóng thông số"
+              className="rounded p-1 text-slate-500 hover:bg-slate-200 hover:text-slate-900"
+            >
+              <X size={13} />
+            </button>
+          </div>
+          <dl className="mt-2.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[11px] tabular-nums">
+            <dt className="text-slate-500">Nhóm</dt>
+            <dd className="font-medium">{selectedPart.group}</dd>
+            <dt className="text-slate-500">Vật liệu</dt>
+            <dd className="font-medium">{selectedPart.material}</dd>
+            <dt className="text-slate-500">Kích thước</dt>
+            <dd className="font-mono">{selectedPart.size.join(' × ')} mm</dd>
+            <dt className="text-slate-500">Tâm XYZ</dt>
+            <dd className="font-mono">{selectedPart.center.join(', ')}</dd>
+            <dt className="text-slate-500">Khối lượng</dt>
+            <dd className="font-mono">{selectedPart.mass_g} g</dd>
+            <dt className="text-slate-500">Trạng thái</dt>
+            <dd className={selectedPart.provisional ? 'text-amber-700 font-medium' : 'text-emerald-700 font-medium'}>
+              {selectedPart.provisional ? 'Provisional (chưa đo thật)' : 'Data khóa (partial-16)'}
+            </dd>
+          </dl>
+          {selectedPart.note && (
+            <p className="mt-2 border-t border-slate-200 pt-2 text-[10.5px] leading-relaxed text-slate-600">
+              {selectedPart.note}
+            </p>
+          )}
+        </div>
+      )}
+
+      {repoLoading && mode === 'partial16' && (
+        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-[#E6EBF0]/70">
+          <div className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-xs font-medium text-slate-700 shadow-sm">
+            Đang nạp 345 chi tiết từ model.json gốc…
+          </div>
+        </div>
+      )}
+
+      {repoError && mode === 'partial16' && (
+        <div className="absolute inset-0 z-20 flex items-center justify-center bg-slate-100/95">
+          <div className="rounded-lg border border-red-300 bg-white px-5 py-4 text-xs text-red-700 shadow-sm">
+            Lỗi nạp mô hình gốc: {repoError}
+          </div>
+        </div>
+      )}
+
+      {contextLost && (
+        <div className="absolute inset-0 z-20 flex items-center justify-center bg-slate-100/95">
+          <div className="rounded-lg border border-slate-300 bg-white px-5 py-4 text-sm text-slate-800 shadow-sm">
+            Ngữ cảnh WebGL tạm ngưng. Vui lòng tải lại hoặc chờ khôi phục tự động.
+          </div>
+        </div>
+      )}
+
+      {/* Unified collapsible bottom control dock */}
+      <div className="absolute bottom-5 left-1/2 z-10 -translate-x-1/2 max-w-[min(960px,95vw)] flex flex-col items-center">
+        <div className="mb-1.5 flex items-center gap-1.5">
+          {dockOpen && mode === 'partial16' && (
+            <button
+              onClick={() => setShowMechanisms((v) => !v)}
+              className="flex items-center gap-1.5 rounded-md border border-slate-300 bg-[#F8FAFC]/95 px-3 py-1 text-[11px] font-medium text-slate-700 shadow-sm hover:bg-white whitespace-nowrap"
+            >
+              <SlidersHorizontal size={12} />
+              {showMechanisms ? 'Ẩn thanh cơ cấu' : 'Điều khiển cơ cấu'}
+            </button>
+          )}
+          <button
+            onClick={() => setDockOpen((v) => !v)}
+            className="flex items-center gap-1.5 rounded-md border border-slate-300 bg-[#F8FAFC]/95 px-3 py-1 text-[11px] font-medium text-slate-700 shadow-sm hover:bg-white whitespace-nowrap"
+          >
+            {dockOpen ? <ChevronDown size={13} /> : <ChevronUp size={13} />}
+            {dockOpen ? 'Ẩn điều khiển 3D' : 'Mở điều khiển 3D'}
+          </button>
+        </div>
+
+        {/* Mechanism sliders drawer attached right above main dock */}
+        {dockOpen && mode === 'partial16' && showMechanisms && (
+          <div className="mb-2 grid w-full grid-cols-2 md:grid-cols-4 gap-3 rounded-xl border border-slate-300 bg-[#F8FAFC]/96 px-4 py-2.5 text-[11px] shadow-md">
+            <label className="space-y-1">
+              <div className="flex justify-between font-medium text-slate-700">
+                <span>Tách lớp (Explode)</span>
+                <span className="font-mono tabular-nums">{explode}%</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={explode}
+                onChange={(e) => setExplode(Number(e.target.value))}
+                className="w-full"
+              />
+            </label>
+            <label className="space-y-1">
+              <div className="flex justify-between font-medium text-slate-700">
+                <span>Cột leo (Mast)</span>
+                <span className="font-mono tabular-nums">{mast}%</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={mast}
+                onChange={(e) => setMast(Number(e.target.value))}
+                className="w-full"
+              />
+            </label>
+            <label className="space-y-1">
+              <div className="flex justify-between font-medium text-slate-700">
+                <span>Máng xả (S1)</span>
+                <span className="font-mono tabular-nums">{chuteAngle}°</span>
+              </div>
+              <input
+                type="range"
+                min={-12}
+                max={82}
+                value={chuteAngle}
+                onChange={(e) => setChuteAngle(Number(e.target.value))}
+                className="w-full"
+              />
+            </label>
+            <label className="space-y-1">
+              <div className="flex justify-between font-medium text-slate-700">
+                <span>Tay cờ (S4)</span>
+                <span className="font-mono tabular-nums">{flagArm}°</span>
+              </div>
+              <input
+                type="range"
+                min={-90}
+                max={0}
+                value={flagArm}
+                onChange={(e) => setFlagArm(Number(e.target.value))}
+                className="w-full"
+              />
+            </label>
+          </div>
+        )}
+
+        {dockOpen && (
+          <div className="flex flex-wrap items-center justify-center gap-2 rounded-xl border border-slate-300 bg-[#F8FAFC]/96 px-3 py-2 shadow-md">
+            {/* Mode Switch */}
+            <div className="flex items-center rounded-lg bg-slate-200/80 p-0.5">
+              <button
+                onClick={() => {
+                  setMode('partial16');
+                  goToPreset('repoIso');
+                }}
+                className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                  mode === 'partial16'
+                    ? 'bg-white text-[#0F172A] shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Repo gốc (345)
+              </button>
+              <button
+                onClick={() => {
+                  setMode('coupon');
+                  goToPreset('couponIso');
+                }}
+                className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                  mode === 'coupon'
+                    ? 'bg-white text-[#0F172A] shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Coupon P17-E
+              </button>
+              <button
+                onClick={() => {
+                  setMode('envelope');
+                  goToPreset('envelopeIso');
+                }}
+                className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                  mode === 'envelope'
+                    ? 'bg-white text-[#0F172A] shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Bao hình P17-D
+              </button>
+            </div>
+
+            <div className="h-5 w-px bg-slate-300" />
+
+            {mode === 'partial16' ? (
+              <>
+                <button
+                  onClick={() => setPlaying((v) => !v)}
+                  className="flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 whitespace-nowrap"
+                >
+                  {playing ? <Pause size={12} /> : <Play size={12} />}
+                  {playing ? 'Dừng' : 'Chạy đai'}
+                </button>
+                <button
+                  onClick={() => setShowShell((v) => !v)}
+                  className={`rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                    showShell
+                      ? 'border-slate-300 bg-white text-slate-800'
+                      : 'border-slate-300 bg-slate-200/70 text-slate-500'
+                  }`}
+                >
+                  Vỏ
+                </button>
+                <button
+                  onClick={() => setShowRepoEnv((v) => !v)}
+                  className={`rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                    showRepoEnv
+                      ? 'border-red-300 bg-red-50 text-red-700'
+                      : 'border-slate-300 bg-white text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Bao 300×500
+                </button>
+                <button
+                  onClick={() => setShowField((v) => !v)}
+                  className={`rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                    showField
+                      ? 'border-emerald-400 bg-emerald-50 text-emerald-800'
+                      : 'border-slate-300 bg-white text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Sân
+                </button>
+                <div className="h-5 w-px bg-slate-300" />
+                <button
+                  onClick={() => goToPreset('repoFront')}
+                  className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                >
+                  Trước
+                </button>
+                <button
+                  onClick={() => goToPreset('repoSide')}
+                  className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                >
+                  Bên
+                </button>
+                <button
+                  onClick={() => goToPreset('repoTop')}
+                  className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                >
+                  Trên
+                </button>
+                <button
+                  onClick={() => goToPreset('repoIso')}
+                  className="flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                >
+                  <RotateCcw size={12} /> ISO
+                </button>
+              </>
+            ) : mode === 'coupon' ? (
+              <>
+                <div className="flex items-center rounded-lg bg-slate-200/80 p-0.5">
+                  {([1, 2, 3] as PlateId[]).map((p) => (
+                    <button
+                      key={p}
+                      onClick={() => setPlate(p)}
+                      className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                        plate === p
+                          ? 'bg-white text-[#1D4ED8] shadow-sm'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      Mặt {p}
+                    </button>
+                  ))}
+                </div>
+                {plate === 1 && (
+                  <button
+                    onClick={() => setShowDefects((v) => !v)}
+                    className={`rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                      showDefects
+                        ? 'border-red-300 bg-red-50 text-red-700'
+                        : 'border-slate-300 bg-white text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {showDefects ? 'Đang bật lỗi 0,30 mm' : 'Hiện lỗi 0,30 mm'}
+                  </button>
+                )}
+                <button
+                  onClick={() => goToPreset('couponTop')}
+                  className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                >
+                  Trên
+                </button>
+                <button
+                  onClick={() => goToPreset('couponIso')}
+                  className="flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                >
+                  <RotateCcw size={12} /> ISO
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  onClick={() => setShowOpenBudget((v) => !v)}
+                  className={`rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                    showOpenBudget
+                      ? 'border-amber-400 bg-amber-50 text-amber-800'
+                      : 'border-slate-300 bg-white text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {showOpenBudget ? 'Đang hiện bao mở 498' : 'Hiện bao mở 498'}
+                </button>
+                <button
+                  onClick={() => goToPreset('envelopeSide')}
+                  className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                >
+                  Bên
+                </button>
+                <button
+                  onClick={() => goToPreset('envelopeIso')}
+                  className="flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                >
+                  <RotateCcw size={12} /> ISO
+                </button>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
