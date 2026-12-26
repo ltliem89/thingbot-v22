@@ -85,3 +85,40 @@ Sao chép mục dưới vào nhật ký của bản làm việc, không xóa l�
 - **Tệp đã sửa / thêm:** `src/domain/intakePhysics.ts`, `src/scene/buildV22Mechanical.ts`, `src/components/Viewport3D.tsx` (`Cắt dọc`, `Cắt ngang`, `Thả 1 bóng`, `Thả 8 bóng`), `tests/v22.test.ts` (thêm test P0-01 & P0-02 + quét 201 điểm liên tục).
 - **Ghi chú trung thực:** Toàn bộ kiểm chứng hiện tại là **`PASS-SỐ` hình học / mô phỏng**. **43/43** bài kiểm vật lý trên phần cứng thật vẫn là **`BLOCKED`**; khóa leo Đất (`Nước = FAIL`) vẫn giữ nguyên. Chưa push lên GitHub vì môi trường không có quyền ghi/token GitHub.
 
+---
+
+## Checkpoint 2026-12-25 (R2) · Thiết kế lại toàn diện hệ thống thu – nâng – chứa – cấp – thả bóng Ø40
+
+- **SPACE AUDIT (trích trực tiếp từ `buildV22Mechanical.ts`):**
+  - Khoang trước dưới (`Y=120`) chỉ còn sâu **34 mm** phía trước nắp nghiêng PET (`Z≤46 mm`) → **KHÔNG khả dụng** cho bóng Ø40.
+  - Khay `2×4` phẳng cũ rộng **174 mm** ép thẳng vào cửa `S3` rộng **50 mm** không có phễu gom → tắc cầu 2–4 bóng.
+  - Khoang khả dụng thực sự duy nhất chứa đủ 8 bóng tự trôi mà không thêm động cơ: `X∈[-68,+68], Y∈[204,302], Z∈[-32,+96]`.
+- **So sánh & quyết định 3 phương án:**
+  - **A (2×4 phẳng trên cao):** LOẠI (nguy cơ tắc cầu cao, không tự dồn 1 hàng vào `S3`).
+  - **B (2 tầng trong thân):** LOẠI (tầng dưới sâu 34 mm < Ø40 và cần thêm cơ cấu nâng tầng).
+  - **C (Đường dẫn 1 hàng zíc zắc dốc liên tục — Serpentine 8 slot):** **CHỌN** (rãnh **45 mm**, dốc **10,3°–19,6°**, khoảng cách tâm cặp bóng `≥42,94 mm`, hở nắp PET `≥8,5 mm`, đỉnh bóng `296 mm` — dư **186 mm** dưới trần `500 mm`, không cần thêm motor/servo).
+- **S1 & S3:**
+  - `S3`: Chu trình 7 bước 2 ngón tuần tự (`SAFE_IDLE → REAR_CLOSE_HOLD → ISOLATE_ONE → FRONT_OPEN → BALL_EXIT → FRONT_CLOSE → REAR_OPEN_ADVANCE`), **0 lần xả đôi trong 100 chu trình mô phỏng**; mất nguồn tự khóa 2 ngón & dừng băng.
+  - `S1` (4 đích): sạch con lăn (`+45 mm`). **Cảnh báo thật:** ô `cam` (`-57,61°`, `v_exit = 1,05 m/s`, bay xa `111,9 mm`) và `R1` (`-48°`, `v_exit = 0,98 m/s`) có nguy cơ **nảy vọt đích**, cần gờ/tấm hãm tốc đầu máng.
+- **Tệp đã sửa / thêm:** `src/domain/ballSystemR2.ts`, `src/scene/buildV22Mechanical.ts` (thay khay `2×4` bằng Serpentine 3 đoạn + overlay `SPACE AUDIT`, `Xuyên thân`, `Quỹ đạo`, `Va chạm`, 8 bóng màu theo ID chạy động thật), `src/components/Viewport3D.tsx`, `tests/v22.test.ts` (thêm 12 bài kiểm bắt buộc R2).
+- **Ghi chú trung thực:** **11/12 PASS mô phỏng/hình học**, **T10 (thử kẹt thật 5 N tại S3) = `CHƯA THỬ VẬT LÝ`**, **43/43 kiểm phần cứng = `BLOCKED`**. Chưa push GitHub vì không có quyền ghi/token.
+
+---
+
+## Checkpoint 2026-12-25 (Cải tiến cuốn đồng nhất) · Đồng bộ tốc độ, kẹp tâm, phễu chữ V & khóa pha cánh gạt
+
+- **4 lỗi gốc khiến lấy bóng thiếu đồng nhất (tìm trực tiếp từ mã nguồn):**
+  1. **Lệch tốc độ nghiêm trọng:** `m1,0 20T:28T` với con lăn `Ø60` kéo bóng ở **`v_roller / v_belt = 1,870×`** (gần gấp đôi tốc độ băng) → dội, văng và dồn bóng tại `s=0`.
+  2. **Lỗi kẹp hụt ở giữa (`X=0`):** Dải đỡ giữa cũ rộng `40 mm` (`X∈[-20,+20]`), trong khi cánh gạt tách ra `X∈[±24..±76]` → **bóng Ø40 nằm giữa lọt qua khe trống 4 mm mỗi bên không chạm cánh gạt!** Ngược lại bóng lệch `X=±50` lại mất tấm tựa phía sau.
+  3. **Thiếu phễu gom & thanh dẫn tâm:** Miệng rộng `160 mm` nhưng không có hàm chữ V trước con lăn, không có vách dẫn 45 mm trong thang nâng và không có gạt chéo vào `Slot 7`; quỹ đạo cũ tự trượt `x: k*24` ảo.
+  4. **Lệch vận tốc theo đoạn & mất pha cánh gạt:** Tiến theo `du/dt` hằng gây giật tốc độ qua các mối nối, không khóa pha vào hốc cánh gạt cam `beltS`; ngoài ra `ballSystemR2.ts` có 2 sửa đổi hồi quy làm hỏng `Slot 5↔4` và điều kiện nạp buồng `S3`.
+- **Giải pháp đã triển khai trực tiếp (không thêm motor/servo):**
+  - Đổi cặp bánh răng đảo chiều sang **`m1,0 15T:35T`** (`C=25,000 mm`, dư `+9,0 mm` cho `625ZZ`, `jack=[95,712; 79,505]` giữ nguyên đai `GT2 200 20:20 C=80,000`) → **`v_roller / v_belt = 1,122×`** (kéo dương êm `+12,2%`, giảm từ `1,870×`).
+  - Nâng tâm con lăn lên `Y=72,20 mm` (khe `36,00 mm`) → **độ ép đều `δ=4,00 mm`** (giảm từ `5,55 mm` quá cứng); thêm mũi vát `PET1` dẫn bóng mượt từ sàn.
+  - Thu dải tựa giữa thành **sống lưng `14 mm` (`X∈[-7,+7]`)** + mở rộng **cánh gạt 2 má `X∈[±10..±76]` có gân tăng cứng** → ôm đối xứng cả 2 má bóng (`|X|∈[10..20]`, dây cung `34,6 mm = 86,6%`), vẫn dư `+4,24 mm` sàn và `+6,31 mm` con lăn.
+  - Thêm **phễu gom chữ V phía trước (`X=±78 → ±22,5`, `Y=4..34`)**, **2 thanh định tâm 45 mm phía trên đầu cánh gạt (`n=40..56,5`)**, **máng chuyển tiếp cong tiếp tuyến Bezier** tại `s=0` và **vách gạt chéo thực vào `Slot 7 (44,276,-12)`**.
+  - Chuyển sang tích phân **độ dài cung đều (mm/s)** và **khóa pha bóng liền mạch vào hốc cánh gạt cam (`psRel∈[-24..-12]` → `s_bóng=psRel+22 mm`)**; khôi phục `SERP_8_SLOTS[0..4]` (`d_min=42,95 mm`, `hở nắp=9,4 mm`, `dốc≥10,3°`) và điều kiện nạp buồng `S3`.
+- **Tệp đã sửa:** `src/domain/intakePhysics.ts`, `src/domain/ballSystemR2.ts`, `src/scene/buildV22Mechanical.ts`, `src/components/Viewport3D.tsx`, `tests/v22.test.ts`.
+- **Ghi chú trung thực:** Kiểm chứng bằng số/mô phỏng (`PASS-SỐ` / `PASS-HÌNH-HỌC` / `PASS-MÔ PHỎNG TIẾP XÚC`); **`T10` = `CHƯA THỬ VẬT LÝ`**, **`43/43` kiểm phần cứng thật = `BLOCKED`**, khóa leo Đất (`Nước = FAIL`) giữ nguyên.
+
+

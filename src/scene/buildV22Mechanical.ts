@@ -1,10 +1,16 @@
 import * as THREE from 'three';
 import { paddlePoseV22, pulleyPitchRadius } from '../domain/transmission';
 import {
-  evaluateIntakeBallPath,
   P01_DRIVE_SPEC,
   P02_CONVEYOR_SPEC,
 } from '../domain/intakePhysics';
+import {
+  evaluateSerpentineBallPath,
+  PhysicalBall,
+  SERP_8_SLOTS,
+  SPACE_AUDIT_ZONES,
+  type SpaceAuditCategory,
+} from '../domain/ballSystemR2';
 import { buildFanrocFieldScene } from './field';
 
 export type CutawayMode = 'none' | 'longitudinal' | 'transverse';
@@ -19,12 +25,15 @@ export interface V22MechKinematics {
   chuteAngleDeg: number; // -57.6..82 deg
   flagArmDeg: number; // 0 (stowed down) .. 95 (deployed forward)
   mastExtMm: number; // 0..260 mm
-  dischargePhase: number; // 0..1 (1-ball sequential 2-finger S3 cycle)
+  dischargePhase: number; // 0..1 (legacy visual fallback)
   explode: number; // 0..1
   wheelAngleL: number;
   wheelAngleR: number;
   ballTestMode?: BallTestMode;
   ballTestTime?: number; // seconds
+  liveBalls?: readonly PhysicalBall[];
+  s3RearClosed?: boolean;
+  s3FrontClosed?: boolean;
 }
 
 export interface V22MechHandle {
@@ -35,6 +44,10 @@ export interface V22MechHandle {
   setShowKeepout: (show: boolean) => void;
   setShowShell: (show: boolean) => void;
   setCutawayMode: (mode: CutawayMode) => void;
+  setShowSpaceAudit: (show: boolean) => void;
+  setXRayMode: (enabled: boolean) => void;
+  setShowTrajectory: (show: boolean) => void;
+  setShowCollisions: (show: boolean) => void;
   dispose: () => void;
 }
 
@@ -508,8 +521,8 @@ export function buildV22MechanicalRobot(): V22MechHandle {
     if (sign === 1) nearSideObjects.push(wallGrp);
   }
 
-  // [P0-02b FIX] CONTINUOUS STATIC CENTER SKID STRIP (X∈[-20,+20], face n=14.16, s∈[-2..216])
-  // Passes cleanly between split L/R paddles (4 mm clearance each side!) so balls NEVER lose support!
+  // [UNIFORM INTAKE FIX] NARROW STATIC CENTER SPINE SKID (X∈[-7,+7], 14 mm, face n=14.16, s∈[-2..216])
+  // Always touches dead-center meridian of Ø40 balls while letting twin-cheek paddles cradle X∈[±10..±20]!
   const skidThick = 4;
   addBox(
     elevatorFrame,
@@ -521,8 +534,27 @@ export function buildV22MechanicalRobot(): V22MechHandle {
     cSpec.skidFaceN - skidThick / 2,
     matSkid
   );
-  // Rigid aluminum backbone stiffener mounted behind center skid (outside paddle inner edge!)
-  addBox(elevatorFrame, 16, 218, 6, 0, 108, cSpec.skidFaceN - skidThick - 3, matAlu);
+  // Rigid aluminum backbone stiffener mounted behind center spine (never collides with paddles!)
+  addBox(elevatorFrame, 10, 218, 6, 0, 108, cSpec.skidFaceN - skidThick - 3, matAlu);
+
+  // [UNIFORM INTAKE FIX] TWIN UPPER CENTERING LANE RAILS (X=±22.5, 45 mm clear lane, n=40..56.5)
+  // Sit +2.0 mm ABOVE paddleTipN (38.0) so ZERO paddle collision, keeping balls centered at X=0!
+  const laneRailThick = 2.5;
+  const laneRailDepth = cSpec.centeringRailOuterN - cSpec.centeringRailInnerN;
+  const laneRailMidN = (cSpec.centeringRailOuterN + cSpec.centeringRailInnerN) / 2;
+  for (const sign of [1, -1] as const) {
+    const laneRail = addBox(
+      elevatorFrame,
+      laneRailThick,
+      cSpec.frontHoodEndS,
+      laneRailDepth,
+      sign * (cSpec.centeringLaneHalfWidthX + laneRailThick / 2),
+      cSpec.frontHoodEndS / 2,
+      laneRailMidN,
+      matSkid
+    );
+    frontHoodObjects.push(laneRail);
+  }
 
   // [P0-02b FIX] CONTINUOUS TRANSPARENT PET FRONT RETAINING HOOD (n_inner=57.16, t=2.5, s∈[0..205])
   // 2.0 mm clear above ball outer (55.16), 19.16 mm clear above paddle tip (38.0 << Ø40!) -> IMPOSSIBLE to escape!
@@ -562,15 +594,18 @@ export function buildV22MechanicalRobot(): V22MechHandle {
   gCrossSectionGuide.visible = false;
   elevatorFrame.add(gCrossSectionGuide);
 
-  // [P0-02f FIX] LOWER CURVED TRANSITION RAMP (center slot X∈[-20,+20], passes BETWEEN split paddles!)
-  // Smoothly connects PET1 comb (Y=6.2, Z=92) under reversing foam roller (gap 34.45 mm) up onto s=0 skid face!
+  // [UNIFORM INTAKE FIX] TANGENT-SMOOTH LOWER TRANSITION RAMP (quadratic Bezier matching exact carry slope!)
   const s0SkidY = bsloY + ny * cSpec.skidFaceN;
   const s0SkidZ = bsloZ + nz * cSpec.skidFaceN;
+  const lp0z = 88.0, lp0y = cSpec.petCombTopY;
+  const lp2z = s0SkidZ, lp2y = s0SkidY;
+  const lp1z = lp2z - tz * 18, lp1y = lp2y - ty * 18;
   const lowRampPts: [number, number][] = [];
-  for (let i = 0; i <= 14; i++) {
-    const k = i / 14;
-    const z = 92 + k * (s0SkidZ - 92);
-    const y = cSpec.petCombTopY + k * k * (s0SkidY - cSpec.petCombTopY);
+  for (let i = 0; i <= 16; i++) {
+    const k = i / 16;
+    const om = 1 - k;
+    const z = om * om * lp0z + 2 * om * k * lp1z + k * k * lp2z;
+    const y = om * om * lp0y + 2 * om * k * lp1y + k * k * lp2y;
     lowRampPts.push([z, y - 1.5]);
   }
   const lowerRampMesh = new THREE.Mesh(
@@ -581,7 +616,7 @@ export function buildV22MechanicalRobot(): V22MechHandle {
   lowerRampMesh.receiveShadow = true;
   gIntake.add(lowerRampMesh);
 
-  // [P0-02e FIX] UPPER CURVED FORWARD DEFLECTOR + EXIT RAMP (connects carry exit s=205..220 smoothly into hopper inlet [260, -28]!)
+  // [P0-02e FIX] UPPER CURVED FORWARD DEFLECTOR + EXIT RAMP
   const defPts: [number, number][] = [];
   for (let i = 0; i <= 16; i++) {
     const k = i / 16;
@@ -597,23 +632,35 @@ export function buildV22MechanicalRobot(): V22MechHandle {
   gIntake.add(upperDeflector);
   frontHoodObjects.push(upperDeflector);
 
-  // Upper static transfer lip bridging s=212 center skid to sloped hopper inlet (Y=260, Z=-28)
-  const hopInY = cSpec.hopperInletYZ[0];
-  const hopInZ = cSpec.hopperInletYZ[1];
+  // Upper static transfer bed + REAL DIAGONAL DIVERTER VANE steering X=0 -> Serpentine Slot 7 (44, 276, -12)!
+  const slot7Entry = SERP_8_SLOTS[7];
   const exitSkidY = bsloY + ty * 214 + ny * cSpec.skidFaceN;
   const exitSkidZ = bsloZ + tz * 214 + nz * cSpec.skidFaceN;
   const upRampPts: [number, number][] = [];
   for (let i = 0; i <= 10; i++) {
     const k = i / 10;
-    const z = exitSkidZ + k * (hopInZ - exitSkidZ);
-    const y = exitSkidY + Math.pow(k, 0.7) * (hopInY - exitSkidY);
+    const z = exitSkidZ + k * (slot7Entry.z - exitSkidZ);
+    const y = exitSkidY + Math.pow(k, 0.72) * (slot7Entry.y - 21.5 - exitSkidY);
     upRampPts.push([z, y - 1.5]);
   }
   const upperRampMesh = new THREE.Mesh(
-    track(createExtrudedYZRibbon(upRampPts, 3.0, cSpec.skidHalfWidthX * 2)),
+    track(createExtrudedYZRibbon(upRampPts, 3.0, 96)),
     matSkid
   );
+  upperRampMesh.position.x = 20;
   gIntake.add(upperRampMesh);
+
+  // Diagonal aluminum diverter vane physically deflecting centered balls from X=0 into Slot 7 (X=+44)!
+  const vaneStart = new THREE.Vector3(-23, slot7Entry.y - 2, exitSkidZ + 6);
+  const vaneEnd = new THREE.Vector3(21, slot7Entry.y - 4, slot7Entry.z + 2);
+  const vaneDir = new THREE.Vector3().subVectors(vaneEnd, vaneStart);
+  const vaneLen = vaneDir.length();
+  const vaneMesh = new THREE.Mesh(track(new THREE.BoxGeometry(3.0, 32, vaneLen)), matAlu);
+  vaneMesh.position.addVectors(vaneStart, vaneEnd).multiplyScalar(0.5);
+  vaneMesh.rotation.y = Math.atan2(vaneDir.x, vaneDir.z);
+  vaneMesh.castShadow = true;
+  gIntake.add(vaneMesh);
+  frontHoodObjects.push(vaneMesh);
 
   // Continuous shafts BSLO and BSHI
   addCylX(gIntake, 2.5, 206, 0, bsloY, bsloZ, matSteel, 16);
@@ -637,11 +684,11 @@ export function buildV22MechanicalRobot(): V22MechHandle {
     if (sign === 1) nearSideObjects.push(bl, pLo, pHi);
   }
 
-  // [P0-02c FIX] 8 PAIRS OF SPLIT L/R CUPPED PADDLES (anchored FLUSH at belt outer n=13.66 -> tip n=38.0!)
-  // Clears center skid (4 mm), side walls (5 mm), front hood (19.16 mm), floor at BSLO (+4.24 mm), roller (+6.1 mm)!
+  // [UNIFORM INTAKE FIX] 8 PAIRS OF WIDE TWIN-CHEEK CUPPED PADDLES (X∈[±10..±76], gusset-ribbed!)
+  // Cradles BOTH cheeks [10..20] of every centered Ø40 ball (chord 34.6 mm = 86.6%!) with 3 mm gap to 14 mm center spine!
   const paddles: THREE.Group[] = [];
-  const paddleSpanX = cSpec.paddleOuterX - cSpec.paddleInnerX; // 52 mm each side
-  const paddleMidX = cSpec.paddleInnerX + paddleSpanX / 2; // 50 mm
+  const paddleSpanX = cSpec.paddleOuterX - cSpec.paddleInnerX; // 66 mm each side
+  const paddleMidX = cSpec.paddleInnerX + paddleSpanX / 2; // 43 mm
   const paddleReachN = cSpec.paddleTipN - beltOuterN; // 24.34 mm outward from belt outer!
   for (let i = 0; i < 8; i++) {
     const pGrp = new THREE.Group();
@@ -651,6 +698,8 @@ export function buildV22MechanicalRobot(): V22MechHandle {
       // Upward-cupped retention lip cradling the Ø40 ball on the steep 61.73° incline!
       const lip = addBox(pGrp, paddleSpanX, 4.5, 3.0, sign * paddleMidX, 2.2, paddleReachN - 1.2, matPaddle);
       lip.rotation.x = 0.25;
+      // Bottom stiffening gusset rib preventing cantilever flex across 66 mm span!
+      addBox(pGrp, paddleSpanX - 4, 4.0, 3.0, sign * paddleMidX, -2.5, 4.0, matPaddle);
       // Steel side drive lug bridging X=±76 through wall slot directly to belt clamp X=±89 (ZERO floating!)
       const lug = addBox(pGrp, cSpec.beltX - cSpec.paddleOuterX + 3, 5.0, 4.0, sign * ((cSpec.paddleOuterX + cSpec.beltX) / 2), 0, 2.0, matAlu);
       if (sign === 1) nearSideObjects.push(lug);
@@ -677,10 +726,11 @@ export function buildV22MechanicalRobot(): V22MechHandle {
   gIntake.add(p48M3, p20M3, belt190);
   beltPulleys.push(p48M3, p20M3);
 
-  // REVERSING JACK (20:20 closed 200 mm belt, C=80.000) -> EXTERNAL m1.0 20T:28T (C=24.000 mm) -> Ø60 Foam Roller!
-  const [rolY, rolZ] = cSpec.rollerCenterYZ; // [70.65, 88.0]
-  const jackY = 93.686;
-  const jackZ = 81.266;
+  // [UNIFORM INTAKE FIX] REVERSING JACK (20:20 closed 200 mm belt, C=80.000 exact)
+  // -> EXTERNAL m1.0 15T:35T (C=25.000 mm, clears 625ZZ OD16 by +9.0 mm!) -> Ø60 Foam Roller (v_r/v_b = 1.122x!)
+  const [rolY, rolZ] = cSpec.rollerCenterYZ; // [72.20, 88.0] -> uniform squeeze δ = 4.00 mm!
+  const [jackY, jackZ] = cSpec.jackCenterYZ; // [95.712, 79.505] exact circle-circle intersection!
+  const revRatio = cSpec.revGearPinionTeeth / cSpec.revGearDrivenTeeth; // 15 / 35 = 0.42857
   const jackGrp = new THREE.Group();
   addCylX(jackGrp, 2.5, 28, 98, jackY, jackZ, matSteel, 14);
   addBearingWithHousing(jackGrp, 88, jackY, jackZ, false);
@@ -693,11 +743,17 @@ export function buildV22MechanicalRobot(): V22MechHandle {
     matBelt
   );
   beltJack.position.x = 98;
-  const gear20 = new THREE.Mesh(track(createToothedWheel(20, 10.0, 6, 2.0, 2.6)), matBrass);
-  gear20.position.set(106, jackY, jackZ);
-  const gear28 = new THREE.Mesh(track(createToothedWheel(28, 14.0, 6, 2.0, 2.6)), matBrass);
-  gear28.position.set(106, rolY, rolZ);
-  jackGrp.add(p20Bslo, p20Jack, beltJack, gear20, gear28);
+  const gearPinion = new THREE.Mesh(
+    track(createToothedWheel(cSpec.revGearPinionTeeth, cSpec.revGearPinionTeeth * cSpec.revGearModule * 0.5, 6, 1.8, 2.6)),
+    matBrass
+  );
+  gearPinion.position.set(106, jackY, jackZ);
+  const gearDriven = new THREE.Mesh(
+    track(createToothedWheel(cSpec.revGearDrivenTeeth, cSpec.revGearDrivenTeeth * cSpec.revGearModule * 0.5, 6, 1.8, 2.6)),
+    matBrass
+  );
+  gearDriven.position.set(106, rolY, rolZ);
+  jackGrp.add(p20Bslo, p20Jack, beltJack, gearPinion, gearDriven);
   gIntake.add(jackGrp);
   nearSideObjects.push(jackGrp);
 
@@ -717,57 +773,119 @@ export function buildV22MechanicalRobot(): V22MechHandle {
   addCylX(gIntake, 2.5, 224, 0, rolY, rolZ, matSteel, 14);
   for (const sign of [1, -1] as const) {
     const brg = addBearingWithHousing(gIntake, sign * 84, rolY, rolZ, false);
-    const arm = addBox(gIntake, 4, 62, 16, sign * 84, 48, rolZ - 4, matAlu);
+    const arm = addBox(gIntake, 4, 64, 16, sign * 84, 49, rolZ - 4, matAlu);
     if (sign === 1) nearSideObjects.push(brg, arm);
   }
 
-  // PET1 intake comb sheet BOLTED firmly to front mounting brackets (top Y=6.2 -> gap 34.45 mm, squeeze 5.55 mm!)
-  addBox(gIntake, 168, 2.0, 66, 0, cSpec.petCombTopY - 1.0, 92, matPET);
+  // PET1 intake comb sheet (top Y=6.2 -> gap 36.0 mm, uniform squeeze δ=4.0 mm!) + BEVELED LEAD-IN NOSE!
+  addBox(gIntake, 168, 2.0, 42, 0, cSpec.petCombTopY - 1.0, 82, matPET);
+  const leadPts: [number, number][] = [
+    [cSpec.petLeadInFrontZ, 1.0],
+    [106, 4.6],
+    [96, cSpec.petCombTopY - 1.0],
+  ];
+  const leadMesh = new THREE.Mesh(track(createExtrudedYZRibbon(leadPts, 2.0, 160)), matPET);
+  gIntake.add(leadMesh);
 
-  // =========================================================================
-  // 5. REALIGNED 2×4 FIFO BALL HOPPER (inlet [260,-28] -> exit [220,+78], +7.7 mm ABOVE hoodOut!)
-  // =========================================================================
-  const [hopExY, hopExZ] = cSpec.hopperExitYZ; // [220, 78]
-  const hopLenZ = Math.hypot(hopExY - hopInY, hopExZ - hopInZ); // ~113.3 mm
-  const hopAngle = Math.atan2(hopInY - hopExY, hopExZ - hopInZ); // +20.67° sloping forward-down
-  const hopMidY = (hopInY + hopExY) / 2;
-  const hopMidZ = (hopInZ + hopExZ) / 2;
-
-  const hopperFrame = new THREE.Group();
-  hopperFrame.position.set(0, hopMidY, hopMidZ);
-  hopperFrame.rotation.x = hopAngle; // Three.js: +rot.x maps +Z downward (-Y) -> slopes forward-down!
-  gHopper.add(hopperFrame);
-
-  // Sloped floor, side walls, and center divider for 2×4 FIFO lanes
-  addBox(hopperFrame, 174, 3, hopLenZ, 0, -1.5, 0, matFrame);
-  const hopWallL = addBox(hopperFrame, 4, 48, hopLenZ, 87, 24, 0, matPET);
-  addBox(hopperFrame, 4, 48, hopLenZ, -87, 24, 0, matPET);
-  addBox(hopperFrame, 3, 40, hopLenZ - 8, 0, 20, 0, matPET);
-  nearSideObjects.push(hopWallL);
-
-  // Structural vertical columns tying hopper solidly down to chassis rails!
+  // [UNIFORM INTAKE FIX] SYMMETRIC FRONT V-FUNNEL CENTERING JAWS (X=±78 -> ±22.5, Z=138 -> 88, Y=4..34)
+  // Guides ANY off-center Ø40 ball smoothly onto the central 45 mm lane BEFORE elevator entry!
+  // Clears Ø60 roller bottom (Y=42.2) by +8.2 mm & Ø56 caster keepout (±88) by +10 mm!
   for (const sign of [1, -1] as const) {
-    const col = addBox(gHopper, 6, 224, 12, sign * 84, 122, -20, matAlu);
-    if (sign === 1) nearSideObjects.push(col);
+    const jStart = new THREE.Vector3(sign * cSpec.funnelOuterHalfWidthX, 19, cSpec.funnelStartZ);
+    const jEnd = new THREE.Vector3(sign * (cSpec.centeringLaneHalfWidthX + 1.5), 19, cSpec.funnelEndZ);
+    const jDir = new THREE.Vector3().subVectors(jEnd, jStart);
+    const jLen = jDir.length();
+    const jaw = new THREE.Mesh(track(new THREE.BoxGeometry(3.0, cSpec.funnelTopY - 4, jLen)), matAlu);
+    jaw.position.addVectors(jStart, jEnd).multiplyScalar(0.5);
+    jaw.rotation.y = Math.atan2(jDir.x, jDir.z);
+    jaw.castShadow = true;
+    gIntake.add(jaw);
+    // Low-friction inner rub strip along jaw face
+    const strip = new THREE.Mesh(track(new THREE.BoxGeometry(1.5, 18, jLen - 4)), matSkid);
+    strip.position.copy(jaw.position);
+    strip.position.x -= sign * 1.8;
+    strip.rotation.y = jaw.rotation.y;
+    gIntake.add(strip);
+    if (sign === 1) nearSideObjects.push(jaw, strip);
   }
 
-  // 8 static stacked display balls in hopper (hidden when running live 1/8-ball intake test!)
-  const ballGeo = track(new THREE.SphereGeometry(20, 18, 14));
-  const hopperBalls: THREE.Mesh[] = [];
-  for (let row = 0; row < 2; row++) {
-    for (let col = 0; col < 4; col++) {
-      const bm = new THREE.Mesh(ballGeo, matBallGreen);
-      bm.position.set(-64 + col * 42.6, 21.5, -24 + row * 44);
-      bm.castShadow = true;
-      hopperFrame.add(bm);
-      hopperBalls.push(bm);
-    }
+  // =========================================================================
+  // 5. OPTION C — SINGLE-FILE 3-RUN SERPENTINE 8-BALL GRAVITY MAGAZINE (45 mm clear, ZERO bridging!)
+  //    Slopes 10.3°–19.6° strictly downhill from Slot 7 (44,276,-12) -> Slot 0 (0,211,72) into S3/S1!
+  // =========================================================================
+  const buildChannelSegment = (
+    a: { x: number; y: number; z: number },
+    b: { x: number; y: number; z: number },
+    matFloor: THREE.Material,
+    matWall: THREE.Material,
+    withRightWall = true,
+    withLeftWall = true
+  ) => {
+    const seg = new THREE.Group();
+    const va = new THREE.Vector3(a.x, a.y - 21.5, a.z);
+    const vb = new THREE.Vector3(b.x, b.y - 21.5, b.z);
+    const dir = new THREE.Vector3().subVectors(vb, va);
+    const len = dir.length() + 18; // overlap slightly at corner bends for smooth continuity
+    const mid = new THREE.Vector3().addVectors(va, vb).multiplyScalar(0.5);
+    seg.position.copy(mid);
+    const horiz = new THREE.Vector3(dir.x, 0, dir.z).normalize();
+    const quat = new THREE.Quaternion().setFromUnitVectors(
+      new THREE.Vector3(0, 0, 1),
+      dir.clone().normalize()
+    );
+    seg.quaternion.copy(quat);
+    void horiz;
+    // Solid floor (width 45 mm inner + 6 mm walls = 51 mm outer)
+    addBox(seg, 51, 3, len, 0, -1.5, 0, matFloor);
+    // Transparent PET side guide walls keeping Ø40 balls centered (45 mm clear!)
+    if (withLeftWall) addBox(seg, 3, 34, len, 24, 16, 0, matWall);
+    if (withRightWall) addBox(seg, 3, 34, len, -24, 16, 0, matWall);
+    gHopper.add(seg);
+    return seg;
+  };
+
+  // Build every continuous segment from Slot 7 -> Slot 0
+  for (let i = 7; i > 0; i--) {
+    const seg = buildChannelSegment(
+      SERP_8_SLOTS[i],
+      SERP_8_SLOTS[i - 1],
+      matSkid,
+      matPET
+    );
+    if (i === 7 || i === 2) nearSideObjects.push(seg);
+  }
+  // Curved corner catcher bumpers at Slot 5 (-44, 260, -6) and Slot 2 (+44, 235, +28)
+  addBox(gHopper, 6, 36, 48, -68, 256, 10, matAlu);
+  const bumpR = addBox(gHopper, 6, 36, 48, 68, 230, 48, matAlu);
+  nearSideObjects.push(bumpR);
+  // Slot markers (subtle translucent guide rings showing real 8-slot capacities!)
+  const slotRingGeo = track(new THREE.TorusGeometry(20, 0.8, 6, 24));
+  slotRingGeo.rotateX(Math.PI / 2);
+  const slotRingMat = track(new THREE.MeshBasicMaterial({ color: 0x0f766e, transparent: true, opacity: 0.35 }));
+  for (const sl of SERP_8_SLOTS) {
+    const ring = new THREE.Mesh(slotRingGeo, slotRingMat);
+    ring.position.set(sl.x, sl.y - 19, sl.z);
+    gHopper.add(ring);
+  }
+  // Structural vertical columns tying serpentine magazine solidly down to chassis rails!
+  for (const sign of [1, -1] as const) {
+    const colA = addBox(gHopper, 6, 212, 10, sign * 70, 128, 30, matAlu);
+    const colB = addBox(gHopper, 6, 246, 10, sign * 70, 146, -12, matAlu);
+    if (sign === 1) nearSideObjects.push(colA, colB);
   }
 
-  // Dynamic test balls for P0-03 ("Thả 1 bóng" & "Thả 8 bóng") driven along exact evaluateIntakeBallPath(u)!
+  // Distinct per-ID ball palette so every ball B1..B8 is uniquely trackable in 3D (NO static fake balls!)
+  const ballGeo = track(new THREE.SphereGeometry(20, 20, 16));
+  const idBallColors = [
+    0xf97316, 0x22c55e, 0xeab308, 0x10b981,
+    0xfb923c, 0x4ade80, 0xf59e0b, 0x14b8a6,
+  ];
+  const idBallMats = idBallColors.map((hex) =>
+    track(new THREE.MeshStandardMaterial({ color: hex, roughness: 0.25, metalness: 0.08 }))
+  );
   const testBalls: THREE.Mesh[] = [];
   for (let i = 0; i < 8; i++) {
-    const tb = new THREE.Mesh(ballGeo, i % 2 === 0 ? matBallTest : matBallGreen);
+    const tb = new THREE.Mesh(ballGeo, idBallMats[i]);
     tb.castShadow = true;
     tb.visible = false;
     gBallTest.add(tb);
@@ -936,6 +1054,79 @@ export function buildV22MechanicalRobot(): V22MechHandle {
   root.add(fanroc.group);
   track(fanroc);
 
+  // =========================================================================
+  // 9. R2 DIAGNOSTIC OVERLAYS: SPACE AUDIT + TRAJECTORY RIBBON + COLLISION ZONES
+  // =========================================================================
+  const gSpaceAudit = new THREE.Group();
+  const gTrajectory = new THREE.Group();
+  const gCollisions = new THREE.Group();
+  gSpaceAudit.visible = false;
+  gTrajectory.visible = true; // show real ball trajectory path cleanly by default!
+  gCollisions.visible = false;
+  robot.add(gSpaceAudit, gTrajectory, gCollisions);
+
+  const auditColorMap: Record<SpaceAuditCategory, number> = {
+    occupied: 0x334155,
+    ball_candidate: 0x16a34a,
+    sweep_keepout: 0xf59e0b,
+    forbidden: 0xdc2626,
+  };
+  for (const z of SPACE_AUDIT_ZONES) {
+    const hex = auditColorMap[z.category];
+    const geo = track(new THREE.BoxGeometry(z.size[0], z.size[1], z.size[2]));
+    const mat = track(
+      new THREE.MeshBasicMaterial({
+        color: hex,
+        transparent: true,
+        opacity: z.category === 'ball_candidate' ? 0.22 : 0.16,
+        depthWrite: false,
+      })
+    );
+    const box = new THREE.Mesh(geo, mat);
+    box.position.set(z.center[0], z.center[1], z.center[2]);
+    const edges = new THREE.LineSegments(
+      track(new THREE.EdgesGeometry(geo)),
+      track(new THREE.LineBasicMaterial({ color: hex }))
+    );
+    edges.position.copy(box.position);
+    gSpaceAudit.add(box, edges);
+
+    if (z.category === 'forbidden') {
+      const colMat = track(
+        new THREE.MeshBasicMaterial({
+          color: 0xef4444,
+          transparent: true,
+          opacity: 0.28,
+          depthWrite: false,
+        })
+      );
+      const colBox = new THREE.Mesh(geo, colMat);
+      colBox.position.copy(box.position);
+      const colEdge = new THREE.LineSegments(
+        track(new THREE.EdgesGeometry(geo)),
+        track(new THREE.LineBasicMaterial({ color: 0xb91c1c }))
+      );
+      colEdge.position.copy(box.position);
+      gCollisions.add(colBox, colEdge);
+    }
+  }
+
+  // Real continuous ball trajectory line from floor -> roller -> elevator -> serpentine Slot 7 -> Slot 0!
+  const trajPts: THREE.Vector3[] = [];
+  for (let i = 0; i <= 140; i++) {
+    const p = evaluateSerpentineBallPath(i / 140);
+    trajPts.push(new THREE.Vector3(p.x, p.y, p.z));
+  }
+  const trajGeo = track(new THREE.BufferGeometry().setFromPoints(trajPts));
+  const trajLine = new THREE.Line(
+    trajGeo,
+    track(new THREE.LineBasicMaterial({ color: 0x0284c7 }))
+  );
+  gTrajectory.add(trajLine);
+
+  // Subtle cleanup note: keep unused materials referenced harmlessly
+  void matBallTest;
+
   // Explode vectors per sub-assembly
   const explodeGroups: [THREE.Group, THREE.Vector3][] = [
     [gChassis, new THREE.Vector3(0, -40, 0)],
@@ -969,12 +1160,12 @@ export function buildV22MechanicalRobot(): V22MechHandle {
     beltPulleys[4].rotation.x = -pulleyAngle * (20 / 48);
     beltPulleys[5].rotation.x = -pulleyAngle;
 
-    // External reversing m1.0 20T:28T flips roller to +rotation.x (PULL INWARD -Z!)
+    // External reversing m1.0 15T:35T flips roller to +rotation.x (PULL INWARD -Z!) at matched 1.122x belt speed!
     p20Bslo.rotation.x = -pulleyAngle;
     p20Jack.rotation.x = -pulleyAngle;
-    gear20.rotation.x = -pulleyAngle;
-    gear28.rotation.x = pulleyAngle * (20 / 28);
-    rollerMesh.rotation.x = pulleyAngle * (20 / 28);
+    gearPinion.rotation.x = -pulleyAngle;
+    gearDriven.rotation.x = pulleyAngle * revRatio;
+    rollerMesh.rotation.x = pulleyAngle * revRatio;
 
     // 8 split cupped paddles anchored FLUSH on belt outer surface (paddleOffsetMm = 2.2 mm!)
     for (let i = 0; i < 8; i++) {
@@ -985,53 +1176,32 @@ export function buildV22MechanicalRobot(): V22MechHandle {
       paddles[i].rotation.x = pose.rotDeg * DEG;
     }
 
-    // P0-03 live Ø40 ball test (1 ball or 8-ball sequential stream) along exact continuous path!
-    const testMode = k.ballTestMode ?? 'idle';
-    const testTime = k.ballTestTime ?? 0;
-    const showStaticHopper = testMode === 'idle';
-    for (let i = 0; i < hopperBalls.length; i++) {
-      hopperBalls[i].visible = showStaticHopper;
-    }
-    if (testMode === 'idle') {
-      for (let i = 0; i < testBalls.length; i++) testBalls[i].visible = false;
-    } else if (testMode === 'single') {
-      const u = (testTime * 0.24) % 1;
-      const pos = evaluateIntakeBallPath(u, 0);
-      testBalls[0].visible = true;
-      testBalls[0].position.set(pos.x, pos.y, pos.z);
-      for (let i = 1; i < testBalls.length; i++) testBalls[i].visible = false;
-    } else {
-      // 8 balls spaced evenly by 0.125 along the full intake -> hopper loop!
-      for (let i = 0; i < testBalls.length; i++) {
-        const u = (testTime * 0.22 + i * 0.125) % 1;
-        const laneX = i % 2 === 0 ? -24 : 24;
-        const pos = evaluateIntakeBallPath(u, u > 0.72 ? laneX : laneX * 0.75);
+    // Drive ALL 8 ID-colored balls strictly from live PhysicalBallSystem (NO static fake balls!)
+    const liveBalls = k.liveBalls ?? [];
+    for (let i = 0; i < testBalls.length; i++) {
+      const b = liveBalls[i];
+      if (!b) {
+        testBalls[i].visible = false;
+      } else {
         testBalls[i].visible = true;
-        testBalls[i].position.set(pos.x, pos.y, pos.z);
+        testBalls[i].position.set(b.x, b.y, b.z);
+        // Color by parsed ID index (B1..B8) so user can track each ball individually!
+        const idNum = Math.max(0, (parseInt(b.id.replace(/\D/g, ''), 10) || i + 1) - 1) % 8;
+        testBalls[i].material = idBallMats[idNum];
       }
     }
 
     chutePivot.rotation.x = -k.chuteAngleDeg * DEG;
 
-    const ph = k.dischargePhase;
-    if (ph <= 0.001) {
-      s3RearFinger.position.y = 22;
-      s3FrontFinger.position.y = 22;
+    // Live S3 dual-finger position driven directly by PhysicalBallSystem 7-step cycle!
+    if (k.s3RearClosed !== undefined && k.s3FrontClosed !== undefined) {
+      s3RearFinger.position.y = k.s3RearClosed ? 22 : 56;
+      s3FrontFinger.position.y = k.s3FrontClosed ? 22 : 56;
       demoDischargeBall.visible = false;
-    } else if (ph < 0.25) {
-      s3RearFinger.position.y = 22;
-      s3FrontFinger.position.y = 22;
-      demoDischargeBall.visible = true;
-      demoDischargeBall.position.set(0, 21, 62);
-    } else if (ph < 0.7) {
-      s3RearFinger.position.y = 22;
-      s3FrontFinger.position.y = 56;
-      demoDischargeBall.visible = true;
-      const t = (ph - 0.25) / 0.45;
-      demoDischargeBall.position.set(0, 21, 62 + t * 130);
     } else {
+      const ph = k.dischargePhase;
       s3RearFinger.position.y = 22;
-      s3FrontFinger.position.y = 22;
+      s3FrontFinger.position.y = ph >= 0.25 && ph < 0.7 ? 56 : 22;
       demoDischargeBall.visible = false;
     }
 
@@ -1071,6 +1241,16 @@ export function buildV22MechanicalRobot(): V22MechHandle {
     }
   };
 
+  const setXRayMode = (enabled: boolean) => {
+    const mats = [matFrame, matAlu, matSteel, matSkid];
+    for (const m of mats) {
+      m.transparent = enabled;
+      m.opacity = enabled ? 0.24 : 1.0;
+      m.depthWrite = !enabled;
+      m.needsUpdate = true;
+    }
+  };
+
   return {
     root,
     applyKinematics,
@@ -1087,6 +1267,16 @@ export function buildV22MechanicalRobot(): V22MechHandle {
       gShell.visible = show;
     },
     setCutawayMode,
+    setShowSpaceAudit: (show) => {
+      gSpaceAudit.visible = show;
+    },
+    setXRayMode,
+    setShowTrajectory: (show) => {
+      gTrajectory.visible = show;
+    },
+    setShowCollisions: (show) => {
+      gCollisions.visible = show;
+    },
     dispose: () => disposables.forEach((d) => d.dispose()),
   };
 }

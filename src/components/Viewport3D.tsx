@@ -29,6 +29,7 @@ import {
   V22MechHandle,
   V22MechKinematics,
 } from '../scene/buildV22Mechanical';
+import { PhysicalBallSystem, S3CycleStep } from '../domain/ballSystemR2';
 
 type ViewMode = 'v22clean' | 'partial16' | 'coupon' | 'envelope';
 
@@ -72,6 +73,41 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
   const [dischargeTick, setDischargeTick] = useState(0);
   const [cutaway, setCutaway] = useState<CutawayMode>('none');
   const [ballTest, setBallTest] = useState<BallTestMode>('idle');
+  const [showSpaceAudit, setShowSpaceAudit] = useState(false);
+  const [xRayMode, setXRayMode] = useState(false);
+  const [showTrajectory, setShowTrajectory] = useState(true);
+  const [showCollisions, setShowCollisions] = useState(false);
+  const [hudStats, setHudStats] = useState<{
+    stored: number;
+    rejected: number;
+    s3Step: S3CycleStep;
+    rearClosed: boolean;
+    frontClosed: boolean;
+    discharged: number;
+  }>({
+    stored: 0,
+    rejected: 0,
+    s3Step: 'SAFE_IDLE',
+    rearClosed: true,
+    frontClosed: true,
+    discharged: 0,
+  });
+
+  // Real physical ball state machine (NO static fake balls!)
+  const ballSysRef = useRef<PhysicalBallSystem | null>(null);
+  if (!ballSysRef.current) {
+    const sys = new PhysicalBallSystem();
+    // Seed 3 real balls and physically step them into Serpentine Slots 0,1,2 so initial view is alive!
+    for (let i = 0; i < 3; i++) {
+      sys.spawnBall(i % 2 === 0 ? 'orange' : 'green');
+      for (let k = 0; k < 55; k++) sys.step(0.02);
+    }
+    for (let k = 0; k < 90; k++) sys.step(0.02);
+    ballSysRef.current = sys;
+  }
+  const hudSyncCounterRef = useRef(0);
+  const spawnQueueRef = useRef(0);
+  const spawnTimerRef = useRef(0);
 
   // Partial-16 interactive state
   const [repoLoading, setRepoLoading] = useState(true);
@@ -165,6 +201,10 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
       v22.setShowEnvelope(showRepoEnv);
       v22.setShowKeepout(showKeepout);
       v22.setCutawayMode(cutaway);
+      v22.setShowSpaceAudit(showSpaceAudit);
+      v22.setXRayMode(xRayMode);
+      v22.setShowTrajectory(showTrajectory);
+      v22.setShowCollisions(showCollisions);
     }
     const p16 = partial16Ref.current;
     if (p16) {
@@ -189,6 +229,10 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
     casterYaw,
     cutaway,
     ballTest,
+    showSpaceAudit,
+    xRayMode,
+    showTrajectory,
+    showCollisions,
     playing,
     explode,
     mast,
@@ -200,11 +244,13 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
   ]);
 
   useEffect(() => {
-    if (dischargeTick > 0) {
+    if (dischargeTick > 0 && ballSysRef.current) {
+      ballSysRef.current.chuteAngleDeg = chuteAngle > 0 ? -19 : chuteAngle;
+      ballSysRef.current.triggerDischargeOne();
       animStateRef.current.dischargePhase = 0.01;
       requestRenderRef.current();
     }
-  }, [dischargeTick]);
+  }, [dischargeTick, chuteAngle]);
 
   const goToPreset = (key: keyof typeof CAMERA_PRESETS) => {
     const p = CAMERA_PRESETS[key];
@@ -449,33 +495,59 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
           a.chuteAngle = dampVal(a.chuteAngle, a.chuteTarget);
           a.flagArm = dampVal(a.flagArm, a.flagTarget);
 
-          if (a.playing && !isSoftwareGl) {
-            a.beltS = (a.beltS + dt * 220) % 512; // 0.22 m/s nominal target!
-            a.wheelAngle += dt * 7.38; // ~0.24 m/s on Ø65 mm wheel
-            if (a.ballTestMode !== 'idle') {
-              a.ballTestTime += dt;
+          const sys = ballSysRef.current;
+          if (sys) {
+            sys.beltRunning = a.playing;
+            sys.chuteAngleDeg = a.chuteAngle;
+            if (a.playing && !isSoftwareGl) {
+              a.beltS = (a.beltS + dt * 220) % 512; // 0.22 m/s nominal target!
+              a.wheelAngle += dt * 7.38; // ~0.24 m/s on Ø65 mm wheel
+              if (spawnQueueRef.current > 0) {
+                spawnTimerRef.current -= dt;
+                if (spawnTimerRef.current <= 0) {
+                  sys.spawnBall(spawnQueueRef.current % 2 === 0 ? 'orange' : 'green');
+                  spawnQueueRef.current--;
+                  spawnTimerRef.current = 0.72;
+                }
+              }
+              sys.step(dt, 0, 0, a.beltS);
+              animating = true;
             }
-            animating = true;
-          }
-          if (a.dischargePhase > 0) {
-            a.dischargePhase += dt * 0.85;
-            if (a.dischargePhase >= 1) a.dischargePhase = 0;
-            else animating = true;
-          }
+            if (a.dischargePhase > 0) {
+              a.dischargePhase += dt * 0.85;
+              if (a.dischargePhase >= 1) a.dischargePhase = 0;
+              else animating = true;
+            }
 
-          v22Kin.playing = a.playing;
-          v22Kin.beltS = a.beltS;
-          v22Kin.casterYawRad = a.casterYaw;
-          v22Kin.chuteAngleDeg = a.chuteAngle;
-          v22Kin.flagArmDeg = a.flagArm;
-          v22Kin.mastExtMm = a.mast * 260;
-          v22Kin.dischargePhase = a.dischargePhase;
-          v22Kin.explode = a.explode;
-          v22Kin.wheelAngleL = a.wheelAngle;
-          v22Kin.wheelAngleR = a.wheelAngle;
-          v22Kin.ballTestMode = a.ballTestMode;
-          v22Kin.ballTestTime = a.ballTestTime;
-          v22.applyKinematics(v22Kin);
+            v22Kin.playing = a.playing;
+            v22Kin.beltS = a.beltS;
+            v22Kin.casterYawRad = a.casterYaw;
+            v22Kin.chuteAngleDeg = a.chuteAngle;
+            v22Kin.flagArmDeg = a.flagArm;
+            v22Kin.mastExtMm = a.mast * 260;
+            v22Kin.dischargePhase = a.dischargePhase;
+            v22Kin.explode = a.explode;
+            v22Kin.wheelAngleL = a.wheelAngle;
+            v22Kin.wheelAngleR = a.wheelAngle;
+            v22Kin.ballTestMode = a.ballTestMode;
+            v22Kin.ballTestTime = a.ballTestTime;
+            v22Kin.liveBalls = sys.balls;
+            v22Kin.s3RearClosed = sys.s3.rearClosed;
+            v22Kin.s3FrontClosed = sys.s3.frontClosed;
+            v22.applyKinematics(v22Kin);
+
+            hudSyncCounterRef.current++;
+            if (hudSyncCounterRef.current % 8 === 0 || isSoftwareGl) {
+              setHudStats({
+                stored: sys.getStoredCount(),
+                rejected: sys.rejectedCount,
+                s3Step: sys.s3.step,
+                rearClosed: sys.s3.rearClosed,
+                frontClosed: sys.s3.frontClosed,
+                discharged: sys.s3.dischargedTotal,
+              });
+            }
+          }
         }
 
         // Smooth kinematics for legacy partial-16 assembly (read-only comparison)
@@ -610,13 +682,13 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
       <div className="pointer-events-none absolute top-4 left-4 z-10 rounded-lg border border-slate-300/90 bg-[#F8FAFC]/95 px-3.5 py-2.5 text-[#0F172A] shadow-sm">
         <div className="text-xs font-semibold tracking-tight">
           {mode === 'v22clean'
-            ? `HG-1 V22 · P0-01/P0-02 Đã sửa cơ khí (PASS-SỐ hình học${
+            ? `HG-1 V22 · Hệ bóng R2 (Serpentine 1 hàng · Option C${
                 cutaway === 'longitudinal'
-                  ? ' · Mặt cắt dọc'
+                  ? ' · Cắt dọc'
                   : cutaway === 'transverse'
-                    ? ' · Mặt cắt ngang'
+                    ? ' · Cắt ngang'
                     : ''
-              })`
+              }${xRayMode ? ' · Xuyên thân' : ''})`
             : mode === 'partial16'
               ? `Mô hình gốc repo (partial-16 · ${repoPartsCount || 345} chi tiết)`
               : mode === 'coupon'
@@ -625,7 +697,7 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
         </div>
         <div className="mt-0.5 text-[11px] text-slate-600 tabular-nums">
           {mode === 'v22clean'
-            ? 'TT gá chữ U + khóa trục 287 mm · Càng caster rời (miệng 160 mm mở) · Đỡ giữa + gạt đôi + nắp PET · Phễu nghiêng 20,7°'
+            ? 'Cuốn đồng nhất: 15T:35T (v_r/v_b=1,12×) · ép δ=4,0 mm · rãnh 45 mm đồng bộ cánh gạt · S3 2 ngón · PASS-SỐ / CHƯA THỬ VẬT LÝ'
             : mode === 'partial16'
               ? 'ĐỐI CHỨNG CŨ (còn FAST*, 7 cụm lơ lửng, hở DRSH 14,5 mm, cờ lật ngang)'
               : mode === 'coupon'
@@ -637,6 +709,33 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
                 : 'Gập 290×454×289 mm · CG [0,19; 145,33; −27,94] · SIM_UNCALIBRATED'}
         </div>
       </div>
+
+      {/* Top-right live ball system & SPACE AUDIT status card (V22 R2) */}
+      {mode === 'v22clean' && (
+        <div className="pointer-events-none absolute top-4 right-4 z-10 w-60 rounded-lg border border-slate-300/90 bg-[#F8FAFC]/95 p-2.5 text-[11px] text-[#0F172A] shadow-sm tabular-nums">
+          <div className="flex items-center justify-between font-semibold">
+            <span>Khoang bóng (Option C)</span>
+            <span className="font-mono text-[#1D4ED8]">{hudStats.stored} / 8</span>
+          </div>
+          <div className="mt-1 grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10.5px] text-slate-600">
+            <span>Đã xả: <b className="text-slate-900">{hudStats.discharged}</b></span>
+            <span>Từ chối 9+: <b className="text-slate-900">{hudStats.rejected}</b></span>
+            <span>Máng S1: <b className="text-slate-900">{Math.round(chuteAngle)}°</b></span>
+            <span>Cửa S3: <b className="text-slate-900">{hudStats.rearClosed ? 'Đ' : 'M'}/{hudStats.frontClosed ? 'Đ' : 'M'}</b></span>
+          </div>
+          <div className="mt-1 truncate font-mono text-[10px] text-slate-500">
+            S3: {hudStats.s3Step}
+          </div>
+          {showSpaceAudit && (
+            <div className="mt-2 grid grid-cols-2 gap-1 border-t border-slate-200 pt-1.5 text-[10px]">
+              <span className="flex items-center gap-1"><i className="inline-block h-2 w-2 rounded-sm bg-slate-700" />Đã chiếm</span>
+              <span className="flex items-center gap-1"><i className="inline-block h-2 w-2 rounded-sm bg-emerald-600" />Chứa bóng</span>
+              <span className="flex items-center gap-1"><i className="inline-block h-2 w-2 rounded-sm bg-amber-500" />Vùng quét</span>
+              <span className="flex items-center gap-1"><i className="inline-block h-2 w-2 rounded-sm bg-red-600" />Vùng cấm</span>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Selected Part Inspector (only appears when user clicks a part) */}
       {mode === 'partial16' && selectedPart && (
@@ -882,6 +981,49 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
                   <>
                     <button
                       onClick={() => {
+                        setShowSpaceAudit((v) => !v);
+                        requestRenderRef.current();
+                      }}
+                      className={`rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                        showSpaceAudit
+                          ? 'border-indigo-400 bg-indigo-50 text-indigo-800'
+                          : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      Space Audit
+                    </button>
+                    <button
+                      onClick={() => setXRayMode((v) => !v)}
+                      className={`rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                        xRayMode
+                          ? 'border-sky-400 bg-sky-50 text-sky-800'
+                          : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      Xuyên thân
+                    </button>
+                    <button
+                      onClick={() => setShowTrajectory((v) => !v)}
+                      className={`rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                        showTrajectory
+                          ? 'border-sky-400 bg-sky-50 text-sky-800'
+                          : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      Quỹ đạo
+                    </button>
+                    <button
+                      onClick={() => setShowCollisions((v) => !v)}
+                      className={`rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                        showCollisions
+                          ? 'border-red-400 bg-red-50 text-red-700'
+                          : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      Va chạm
+                    </button>
+                    <button
+                      onClick={() => {
                         const next: CutawayMode =
                           cutaway === 'longitudinal' ? 'none' : 'longitudinal';
                         setCutaway(next);
@@ -912,31 +1054,26 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
                     </button>
                     <button
                       onClick={() => {
-                        const next: BallTestMode = ballTest === 'single' ? 'idle' : 'single';
-                        setBallTest(next);
-                        if (next !== 'idle') setPlaying(true);
+                        ballSysRef.current?.spawnBall('orange');
+                        setBallTest('single');
+                        setPlaying(true);
+                        requestRenderRef.current();
                       }}
-                      className={`rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                        ballTest === 'single'
-                          ? 'border-amber-500 bg-amber-50 text-amber-900'
-                          : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
-                      }`}
+                      className="rounded-md border border-amber-500 bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-900 hover:bg-amber-100 whitespace-nowrap"
                     >
-                      Thả 1 bóng
+                      Nạp 1
                     </button>
                     <button
                       onClick={() => {
-                        const next: BallTestMode = ballTest === 'eight' ? 'idle' : 'eight';
-                        setBallTest(next);
-                        if (next !== 'idle') setPlaying(true);
+                        spawnQueueRef.current += 8;
+                        spawnTimerRef.current = 0;
+                        setBallTest('eight');
+                        setPlaying(true);
+                        requestRenderRef.current();
                       }}
-                      className={`rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                        ballTest === 'eight'
-                          ? 'border-amber-500 bg-amber-50 text-amber-900'
-                          : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
-                      }`}
+                      className="rounded-md border border-amber-500 bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-900 hover:bg-amber-100 whitespace-nowrap"
                     >
-                      Thả 8 bóng
+                      Nạp 8
                     </button>
                     <button
                       onClick={() => {
@@ -945,7 +1082,25 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
                       }}
                       className="rounded-md border border-emerald-400 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100 whitespace-nowrap"
                     >
-                      Xả 1 bóng (S3)
+                      Xả 1 (S3)
+                    </button>
+                    <button
+                      onClick={() => {
+                        ballSysRef.current?.reset();
+                        spawnQueueRef.current = 0;
+                        setHudStats({
+                          stored: 0,
+                          rejected: 0,
+                          s3Step: 'SAFE_IDLE',
+                          rearClosed: true,
+                          frontClosed: true,
+                          discharged: 0,
+                        });
+                        requestRenderRef.current();
+                      }}
+                      className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 whitespace-nowrap"
+                    >
+                      Xóa bóng
                     </button>
                     <button
                       onClick={() => setShowKeepout((v) => !v)}

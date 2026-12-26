@@ -47,10 +47,21 @@ import { buildV22CandidateModel, scanCriticalInterferences } from '../src/domain
 import { ACCEPTANCE_43, summarizeAcceptance } from '../src/domain/acceptance';
 import { computeTrialStats, leaveBallRouteDeadlineSec } from '../src/domain/matchSim';
 import {
+  auditIntakeUniformity,
   auditP01Clearances,
   auditP02ConveyorClearances,
   evaluateIntakeBallPath,
 } from '../src/domain/intakePhysics';
+import {
+  auditS1ChuteTargetsPhysics,
+  auditSerpentineGeometry,
+  evaluateSerpentineBallPath,
+  getSerpentinePathLengthMm,
+  HOPPER_ARCHITECTURES_COMPARISON,
+  PhysicalBallSystem,
+  runMandatoryBallTests12,
+  SPACE_AUDIT_ZONES,
+} from '../src/domain/ballSystemR2';
 
 let passed = 0;
 function test(name: string, fn: () => void) {
@@ -477,6 +488,71 @@ test('P0-02: continuous ball elevator clears skid/wall/hood/floor/roller/hopper 
   }
   assert.ok(maxStep < 10, `Ball path discontinuity detected: maxStep=${maxStep.toFixed(2)} mm`);
   assert.equal(prev.stage, 'hopper_settle');
+});
+
+// ================= R2: BALL SYSTEM REENGINEERING =================
+test('R2: SPACE AUDIT covers 4 categories & Option C serpentine passes geometry/slope/hood/500mm', () => {
+  const cats = new Set(SPACE_AUDIT_ZONES.map((z) => z.category));
+  assert.deepEqual([...cats].sort(), ['ball_candidate', 'forbidden', 'occupied', 'sweep_keepout']);
+  assert.equal(HOPPER_ARCHITECTURES_COMPARISON.filter((a) => a.verdict === 'CHỌN').length, 1);
+  assert.equal(HOPPER_ARCHITECTURES_COMPARISON.find((a) => a.verdict === 'CHỌN')?.id, 'C');
+
+  const g = auditSerpentineGeometry();
+  assert.equal(g.capacity, 8);
+  assert.equal(g.passZeroOverlap, true);
+  assert.ok(g.minPairDistMm >= 42);
+  assert.equal(g.passHoodClearance, true);
+  assert.ok(g.minHoodGapMm >= 6);
+  assert.equal(g.passGravitySlope, true);
+  assert.equal(g.passEnvelope500, true);
+});
+
+test('R2: S1 4-target physics audit flags cam/R1 exit speed & ALL 12 mandatory ball tests have 0 FAIL', () => {
+  const s1 = auditS1ChuteTargetsPhysics();
+  assert.equal(s1.length, 4);
+  assert.ok(s1.every((r) => r.rollerClearMm > 20));
+  assert.equal(s1.find((r) => r.target === 'cam')?.overshootRisk, 'CAO');
+  assert.equal(s1.find((r) => r.target === 'R3')?.overshootRisk, 'THẤP');
+
+  const report = runMandatoryBallTests12();
+  assert.equal(report.length, 12);
+  const fails = report.filter((r) => r.status === 'FAIL');
+  assert.equal(fails.length, 0, `R2 failures: ${fails.map((f) => `${f.id}:${f.detail}`).join('; ')}`);
+  assert.equal(report.find((r) => r.id === 'T10')?.status, 'CHƯA THỬ VẬT LÝ');
+});
+
+test('R2-UNIFORM: matched 15T:35T roller speed (1.122x), 4.0 mm nip, centered spine+twin-cheek cradling, X=0 carry & paddle phase lock', () => {
+  const u = auditIntakeUniformity();
+  assert.equal(u.passSpeedMatched, true, `speed ratio out of [1.0,1.25]: ${u.rollerToBeltSpeedRatio}`);
+  assert.equal(u.rollerToBeltSpeedRatio, 1.122);
+  assert.equal(u.passGearCenterAndBearing, true);
+  assert.equal(u.passUniformNip, true);
+  assert.equal(u.nipCompressionMm, 4.0);
+  assert.equal(u.passCenteredBallSupportedAndCradled, true);
+  assert.equal(u.passCenteringRailClearance, true);
+  assert.equal(u.passFunnelClearance, true);
+
+  // Verify ball stays strictly dead-center (X = 0) during mouth, lower transition & elevator carry
+  for (let i = 0; i <= 100; i++) {
+    const t = (i / 100) * 0.519;
+    const p = evaluateSerpentineBallPath(t);
+    assert.equal(p.x, 0, `Ball drifted off-center at u=${t.toFixed(3)}: x=${p.x}`);
+  }
+  assert.ok(getSerpentinePathLengthMm() > 650);
+
+  // Verify live paddle-pocket synchronization locks a carrying ball inside an orange paddle!
+  const sys = new PhysicalBallSystem();
+  sys.spawnBall('orange');
+  let sawPaddleLock = false;
+  for (let i = 0; i < 120; i++) {
+    sys.step(0.02);
+    const b = sys.balls[0];
+    if (b && b.carriedPaddleIndex !== null) {
+      sawPaddleLock = true;
+      break;
+    }
+  }
+  assert.equal(sawPaddleLock, true, 'Expected ball to lock into an empty orange paddle pocket');
 });
 
 console.log(`\nALL ${passed} V22 ENGINEERING TESTS PASSED (PASS-SỐ only; real hardware = BLOCKED).`);

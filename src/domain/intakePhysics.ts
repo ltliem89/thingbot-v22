@@ -39,24 +39,42 @@ export const P02_CONVEYOR_SPEC = {
   pulleyTeeth: 36,
   beltThickness: 2.2,
   beltWidth: 6,
+  beltSpeedMmS: 220, // nominal 0.22 m/s target
   beltX: 89, // Left/Right belts at X=±89 (OUTSIDE side guide walls X=±81!)
-  sideWallInnerX: 81, // 162 mm clear width (fits 4×Ø40 with 2 mm total play? No, 1 lane or staggered 2–3!)
-  // Center static skid strip (passes BETWEEN split L/R paddles so balls NEVER lose support!)
-  skidHalfWidthX: 20, // X ∈ [-20, +20] (40 mm wide)
-  paddleInnerX: 24, // Split L/R paddles span X ∈ [24, 76] and [-76, -24] -> 4 mm clearance each side of skid!
+  sideWallInnerX: 81, // 162 mm outer housing clear width
+  // UNIFORM CENTERED LANE ARCHITECTURE (fixes centered-ball gap miss!):
+  // Narrow static center spine (X ∈ [-7, +7], 14 mm) supports dead-center ball meridian,
+  // while split twin-cheek cupped paddles (X ∈ [±10, ±76]) cradle BOTH cheeks of every Ø40 ball!
+  skidHalfWidthX: 7, // X ∈ [-7, +7] (14 mm spine)
+  paddleInnerX: 10, // Split L/R paddles span X ∈ [10, 76] and [-76, -10] -> 3 mm clear of spine, overlaps ball cheeks [10..20]!
   paddleOuterX: 76, // 5 mm clearance to side wall inner X=81!
+  // Upper centering lane rails sit ABOVE paddle tips (n=40..56.5 -> zero paddle collision!)
+  centeringLaneHalfWidthX: 22.5, // 45 mm clear lane (2.5 mm play each side of Ø40 ball)
+  centeringRailInnerN: 40.0, // +2.0 mm above paddleTipN (38.0)
+  centeringRailOuterN: 56.5, // flush inside PET front hood (57.16)
   // Along normal +n from pulley centerline:
   skidFaceN: 14.16, // 0.5 mm above belt outer (13.66 mm)
   ballCenterN: 35.16, // 1.0 mm clear above skid face (14.16 + 1 + 20 = 35.16)
-  paddleTipN: 38.0, // reaches 24.34 mm past belt outer (59.6% of Ø40 -> past ball center, clears floor +4.2 mm & roller +6.1 mm at BSLO!)
+  paddleTipN: 38.0, // reaches 24.34 mm past belt outer (59.6% of Ø40 -> past ball center, clears floor +4.24 mm & roller +6.31 mm at BSLO!)
   frontHoodInnerN: 57.16, // 2.0 mm clear above ball outer (55.16), 19.16 mm clear above paddle tip (38.0 < Ø40!)
   frontHoodThick: 2.5,
-  frontHoodEndS: 205, // stops cleanly below hopper inlet with +7.7 mm margin!
+  frontHoodEndS: 205, // stops cleanly below serpentine inlet with margin!
   hopperInletYZ: [260, -28] as [number, number],
   hopperExitYZ: [220, 78] as [number, number],
-  rollerCenterYZ: [70.65, 88.0] as [number, number],
+  // Uniform intake roller & reversing gear tuned for v_roller / v_belt = 1.122x (was 1.870x slamming!)
+  rollerCenterYZ: [72.20, 88.0] as [number, number],
   rollerDia: 60,
-  petCombTopY: 6.2,
+  revGearPinionTeeth: 15, // m1.0 15T on jack shaft (root Ø12.5 mm -> 3.75 mm wall on Ø5 shaft)
+  revGearDrivenTeeth: 35, // m1.0 35T on roller shaft (C = 25.000 mm exact, clears 625ZZ OD16 by +9.0 mm!)
+  revGearModule: 1.0,
+  // Exact circle-circle intersection: dist(jack, BSLO)=80.000 (GT2 200 20T:20T), dist(jack, roller)=25.000
+  jackCenterYZ: [95.712, 79.505] as [number, number],
+  petCombTopY: 6.2, // gap = 72.20 - 30 - 6.2 = 36.00 mm -> uniform squeeze δ = 4.00 mm!
+  petLeadInFrontZ: 124.0, // beveled front ramp Z=124 (Y=0.5) -> Z=92 (Y=6.2)
+  funnelOuterHalfWidthX: 78.0, // clears caster keepout (±88) by +10 mm & inner rails (±80) by +2 mm
+  funnelStartZ: 138.0, // inside 290 mm Z envelope (back -148 .. front +140 = 288 <= 300)
+  funnelEndZ: 88.0, // aligns directly with roller centerline & central 45 mm lane
+  funnelTopY: 34.0, // +8.2 mm clear below Ø60 foam roller bottom (Y=42.20)!
 } as const;
 
 export function auditP01Clearances() {
@@ -95,14 +113,14 @@ export function auditP02ConveyorClearances() {
   const nz = ty;
   const inclineDeg = (Math.atan2(ty, -tz) * 180) / Math.PI;
 
-  const skidToPaddleSideGapMm = s.paddleInnerX - s.skidHalfWidthX; // 4 mm
+  const skidToPaddleSideGapMm = s.paddleInnerX - s.skidHalfWidthX; // 3 mm
   const paddleToWallSideGapMm = s.sideWallInnerX - s.paddleOuterX; // 5 mm
   const paddleTipToHoodGapMm = s.frontHoodInnerN - s.paddleTipN; // 19.16 mm (<< 40 mm ball!)
   const ballBackGapMm = s.ballCenterN - s.ballRadius - s.skidFaceN; // 1.0 mm
   const ballFrontGapMm = s.frontHoodInnerN - (s.ballCenterN + s.ballRadius); // 2.0 mm
   const paddleRetentionRatio = (s.paddleTipN - s.skidFaceN) / s.ballDia;
-  const rollerGapMm = s.rollerCenterYZ[0] - s.rollerDia / 2 - s.petCombTopY; // 34.45 mm
-  const rollerCompressionMm = s.ballDia - rollerGapMm; // 5.55 mm
+  const rollerGapMm = s.rollerCenterYZ[0] - s.rollerDia / 2 - s.petCombTopY; // 36.00 mm
+  const rollerCompressionMm = s.ballDia - rollerGapMm; // 4.00 mm
   const ballAtExitS210 = {
     y: Number((s.bsloYZ[0] + ty * 210 + ny * s.ballCenterN).toFixed(2)),
     z: Number((s.bsloYZ[1] + tz * 210 + nz * s.ballCenterN).toFixed(2)),
@@ -155,6 +173,74 @@ export function auditP02ConveyorClearances() {
     zeroPaddleToRollerCollision: minBsloRollerGapMm >= 3,
     zeroHoodToHopperCollision: hoodToHopperGapMm >= 4,
     rollerSqueezeValid: rollerCompressionMm >= 2 && rollerCompressionMm <= 6,
+  };
+}
+
+/**
+ * Audits uniform pickup mechanics across the full ball path:
+ *  - Roller-to-belt tangential surface speed ratio (target 1.00x..1.25x, zero slamming!)
+ *  - Reversing gear center distance & 625ZZ bearing clearance
+ *  - Uniform foam nip compression (target 3.0..5.0 mm)
+ *  - Symmetric twin-cheek paddle engagement on a CENTERED Ø40 ball (X=0)
+ *  - Upper centering rail & front V-funnel clearances vs roller/caster/paddle
+ */
+export function auditIntakeUniformity() {
+  const s = P02_CONVEYOR_SPEC;
+  const rp36 = pulleyPitchRadius(s.pulleyTeeth);
+  const revRatio = s.revGearPinionTeeth / s.revGearDrivenTeeth;
+  const rollerRadius = s.rollerDia / 2;
+  const rollerToBeltSpeedRatio = (rollerRadius / rp36) * revRatio;
+  const gearCenterMm = (s.revGearModule * (s.revGearPinionTeeth + s.revGearDrivenTeeth)) / 2;
+  const jackToBsloDistMm = Math.hypot(
+    s.jackCenterYZ[0] - s.bsloYZ[0],
+    s.jackCenterYZ[1] - s.bsloYZ[1]
+  );
+  const jackToRollerDistMm = Math.hypot(
+    s.jackCenterYZ[0] - s.rollerCenterYZ[0],
+    s.jackCenterYZ[1] - s.rollerCenterYZ[1]
+  );
+  const pinionBearingGapMm = gearCenterMm - 16; // 625ZZ OD = 16 mm
+  const rollerGapMm = s.rollerCenterYZ[0] - rollerRadius - s.petCombTopY;
+  const nipCompressionMm = s.ballDia - rollerGapMm;
+
+  // Symmetric cheek engagement on a centered Ø40 ball (|X| ≤ 20 mm)
+  const cheekContactPerSideMm = Math.max(0, s.ballRadius - s.paddleInnerX);
+  const chordAtPaddleInnerMm =
+    s.paddleInnerX < s.ballRadius
+      ? 2 * Math.sqrt(s.ballRadius * s.ballRadius - s.paddleInnerX * s.paddleInnerX)
+      : 0;
+  const spineHalfDropMm = s.ballRadius - Math.sqrt(s.ballRadius * s.ballRadius - s.skidHalfWidthX * s.skidHalfWidthX);
+  const centeringRailClearToPaddleMm = s.centeringRailInnerN - s.paddleTipN;
+  const funnelClearBelowRollerMm = s.rollerCenterYZ[0] - rollerRadius - s.funnelTopY;
+  const funnelClearToCasterMm = P01_DRIVE_SPEC.casterX - P01_DRIVE_SPEC.casterKeepoutDia / 2 - s.funnelOuterHalfWidthX;
+
+  return {
+    rollerToBeltSpeedRatio: Number(rollerToBeltSpeedRatio.toFixed(3)),
+    oldSpeedRatioRef: 1.87,
+    gearPair: `m${s.revGearModule.toFixed(1)} ${s.revGearPinionTeeth}T:${s.revGearDrivenTeeth}T`,
+    gearCenterMm: Number(gearCenterMm.toFixed(3)),
+    jackToBsloDistMm: Number(jackToBsloDistMm.toFixed(3)),
+    jackToRollerDistMm: Number(jackToRollerDistMm.toFixed(3)),
+    pinionBearingGapMm: Number(pinionBearingGapMm.toFixed(2)),
+    nipCompressionMm: Number(nipCompressionMm.toFixed(2)),
+    rollerGapMm: Number(rollerGapMm.toFixed(2)),
+    cheekContactPerSideMm: Number(cheekContactPerSideMm.toFixed(1)),
+    chordAtPaddleInnerMm: Number(chordAtPaddleInnerMm.toFixed(1)),
+    spineHalfDropMm: Number(spineHalfDropMm.toFixed(2)),
+    centeringLaneWidthMm: s.centeringLaneHalfWidthX * 2,
+    centeringRailClearToPaddleMm: Number(centeringRailClearToPaddleMm.toFixed(2)),
+    funnelClearBelowRollerMm: Number(funnelClearBelowRollerMm.toFixed(2)),
+    funnelClearToCasterMm: Number(funnelClearToCasterMm.toFixed(2)),
+    passSpeedMatched: rollerToBeltSpeedRatio >= 1.0 && rollerToBeltSpeedRatio <= 1.25,
+    passGearCenterAndBearing:
+      Math.abs(jackToBsloDistMm - 80.0) < 0.05 &&
+      Math.abs(jackToRollerDistMm - gearCenterMm) < 0.05 &&
+      pinionBearingGapMm >= 4.0,
+    passUniformNip: nipCompressionMm >= 3.0 && nipCompressionMm <= 5.0,
+    passCenteredBallSupportedAndCradled:
+      cheekContactPerSideMm >= 8.0 && chordAtPaddleInnerMm >= 30.0 && spineHalfDropMm <= 2.0,
+    passCenteringRailClearance: centeringRailClearToPaddleMm >= 1.5,
+    passFunnelClearance: funnelClearBelowRollerMm >= 5.0 && funnelClearToCasterMm >= 4.0,
   };
 }
 
