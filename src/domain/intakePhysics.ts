@@ -56,14 +56,16 @@ export const P02_CONVEYOR_SPEC = {
   ballDia: 40,
   ballRadius: 20,
   bsloYZ: [42.2415, 20.0] as [number, number],
-  bshiYZ: [236.0, -84.2] as [number, number],
+  bshiYZ: [287.072, -89.005] as [number, number], // C=268.000 mm, α=66.0° (GT2-608, 38T/paddle exact!)
+  beltLengthMm: 608,
+  paddlePitchMm: 76, // 608 / 8 = 76 mm exact (38 GT2 teeth per paddle!)
   pulleyTeeth: 36,
   beltThickness: 2.2,
   beltWidth: 6,
   beltSpeedMmS: 220, // nominal 0.22 m/s target
   beltX: 89, // Left/Right belts at X=±89 (OUTSIDE side girders X=±82.5!)
   sideWallInnerX: 81, // 162 mm structural span
-  // Structural side girder stops at n=10.5 (leaves n∈[11.0..22.0] wide open for drive lug n∈[13.66..17.66]!)
+  // Structural side girder stops at n=10.5 (leaves n∈[11.0..22.0] wide open for drive lug n∈[13.66..16.50]!)
   sideGirderMinN: -8.0,
   sideGirderMaxN: 10.5,
   lugSlotMinN: 11.0,
@@ -71,8 +73,8 @@ export const P02_CONVEYOR_SPEC = {
   // UNIFORM CENTERED LANE ARCHITECTURE:
   skidHalfWidthX: 7, // X ∈ [-7, +7] (14 mm spine)
   paddleInnerX: 10, // Split L/R lifting blades span X ∈ [10, 24] and [-24, -10] -> cradles 100% of Ø40 ball cheek [10..20]!
-  paddleOuterX: 24, // Narrowed on hopper side so low-profile drive bar (n≤17.5) X=±[24..89] clears Pure-U floor cleanly!
-  paddleDriveBarTopN: 17.5, // Drive bar Y_max over BSHI = 253.5 mm (20.5 mm below blade tips!)
+  paddleOuterX: 24, // Narrowed on hopper side so low-profile drive bar (n≤16.5) X=±[24..89] clears Pure-U floor cleanly!
+  paddleDriveBarTopN: 16.5, // Low-profile 2.84 mm drive strap (Y_max over BSHI = 303.57 mm, +1.1 mm clear under Pure-U floor!)
   // Narrow single-lane front hood (X ∈ [-26, +26]) opens right wheel-arch upper space for continuous Pure-U 8-ball FIFO track!
   hoodHalfWidthX: 26,
   centeringLaneHalfWidthX: 22.5, // 45 mm clear lane (2.5 mm play each side of Ø40 ball)
@@ -81,16 +83,17 @@ export const P02_CONVEYOR_SPEC = {
   // Along normal +n from pulley centerline:
   skidFaceN: 14.16, // 0.5 mm above belt outer (13.66 mm)
   ballCenterN: 34.16, // tangent contact with spine face n=14.16 (14.16 + 20 = 34.16)
-  paddleTipN: 38.0, // reaches 24.34 mm past belt outer (59.6% of Ø40 -> clears floor +4.24 mm & Method A roller +12.68 mm!)
+  paddleTipN: 38.0, // reaches 24.34 mm past belt outer (59.6% of Ø40 -> clears floor +4.24 mm & Method A roller +12.21 mm!)
+  crestPushRadiusMm: 49.5, // curved comb-slotted crest ramp lifts ball center from r=34.16 -> 49.5 mm over BSHI (8.5 mm blade push!)
   frontHoodInnerN: 57.16, // 3.0 mm clear above ball outer (54.16), 19.16 mm clear above paddle tip (38.0 < Ø40!)
   frontHoodThick: 2.5,
-  frontHoodStartS: 18.0, // P1-A FIX: starts at s=18.0 (clears Method A roller R30 by +3.97 mm, was -14.45 mm clash!)
-  frontHoodEndS: 205.0, // stops cleanly below top crest transfer
-  hopperInletYZ: [260, -28] as [number, number],
-  hopperExitYZ: [220, 78] as [number, number],
-  // P1 METHOD A: Exact concentric R66 lower curved bed centered at roller (72.20, 94.905)!
-  // n_axis = 14.16 + 36 + 30 = 80.16, tangent to spine at s = -9.093 mm!
-  rollerCenterYZ: [72.20, 94.905] as [number, number],
+  frontHoodStartS: 23.0, // Clears Method A roller R30 at α=66° by +2.9 mm!
+  frontHoodEndS: 244.0, // Stops cleanly below comb-slotted upper crest transfer & clears Pure-U return!
+  hopperInletYZ: [316.57, -86.0] as [number, number], // Solid upper catch floor directly under crest peak (ball center Y=336.57!)
+  hopperExitYZ: [252.0, 42.0] as [number, number],
+  // P1 METHOD A: Exact concentric R66 lower curved bed centered at roller [72.20, 94.408] (α=66.0°)!
+  // n_axis = 14.16 + 36 + 30 = 80.16 exact -> uniform gap = 36.000 mm, squeeze δ = 4.000 mm!
+  rollerCenterYZ: [72.20, 94.408] as [number, number],
   rollerDia: 60,
   concentricBedRadiusMm: 66.0, // 30 (roller) + 36 (gap = 4 mm squeeze on Ø40!)
   concentricBallRadiusMm: 46.0, // 30 (roller) + 16 (compressed radius)
@@ -98,7 +101,7 @@ export const P02_CONVEYOR_SPEC = {
   revGearDrivenTeeth: 35, // m1.0 35T on roller shaft (C = 25.000 mm exact, clears 625ZZ OD16 by +9.0 mm!)
   revGearModule: 1.0,
   // Exact Method A circle-circle intersection: dist(jack, BSLO)=80.000 (GT2 200 20T:20T), dist(jack, roller)=25.000
-  jackCenterYZ: [93.338, 81.556] as [number, number],
+  jackCenterYZ: [93.541, 81.387] as [number, number],
   petCombTopY: 6.2, // gap = 72.20 - 30 - 6.2 = 36.00 mm -> uniform squeeze δ = 4.00 mm!
   petLeadInFrontZ: 128.0, // beveled front ramp Z=128 (Y=0.8) -> Z=95 (Y=6.2)
   // Asymmetric mouth trial (optional 12 mm lead on right jaw to prevent dual-ball wedging!)
@@ -236,9 +239,9 @@ export function auditP02ConveyorClearances() {
 
   // Lug clearance in open side slot [lugSlotMinN..lugSlotMaxN]
   const lugMinN = beltOuterN; // 13.66 mm
-  const lugMaxN = beltOuterN + 4.0; // 17.66 mm
+  const lugMaxN = s.paddleDriveBarTopN; // 16.50 mm low-profile strap
   const lugBotClearMm = lugMinN - s.sideGirderMaxN; // 3.16 mm!
-  const lugTopClearMm = s.lugSlotMaxN - lugMaxN; // 4.34 mm!
+  const lugTopClearMm = s.lugSlotMaxN - lugMaxN; // 5.50 mm!
 
   // Hood leading edge clearance vs Method A roller R30
   const sRol = (s.rollerCenterYZ[0] - s.bsloYZ[0]) * ty + (s.rollerCenterYZ[1] - s.bsloYZ[1]) * tz;
@@ -247,8 +250,8 @@ export function auditP02ConveyorClearances() {
     Math.hypot(s.frontHoodStartS - sRol, s.frontHoodInnerN + s.frontHoodThick - nRol) - s.rollerDia / 2;
 
   const ballAtExitS210 = {
-    y: Number((s.bsloYZ[0] + ty * 210 + ny * s.ballCenterN).toFixed(2)),
-    z: Number((s.bsloYZ[1] + tz * 210 + nz * s.ballCenterN).toFixed(2)),
+    y: Number((s.bsloYZ[0] + ty * C + ny * s.ballCenterN).toFixed(2)),
+    z: Number((s.bsloYZ[1] + tz * C + nz * s.ballCenterN).toFixed(2)),
   };
 
   let minBsloFloorClearMm = Infinity;
@@ -266,11 +269,7 @@ export function auditP02ConveyorClearances() {
 
   const hoodOutEndN = s.frontHoodInnerN + s.frontHoodThick;
   const hoodOutEndY = s.bsloYZ[0] + ty * s.frontHoodEndS + ny * hoodOutEndN;
-  const hoodOutEndZ = s.bsloYZ[1] + tz * s.frontHoodEndS + nz * hoodOutEndN;
-  const hopK = (hoodOutEndZ - s.hopperInletYZ[1]) / (s.hopperExitYZ[1] - s.hopperInletYZ[1]);
-  const hopperFloorAtHoodEndY =
-    s.hopperInletYZ[0] + hopK * (s.hopperExitYZ[0] - s.hopperInletYZ[0]);
-  const hoodToHopperGapMm = hopperFloorAtHoodEndY - hoodOutEndY;
+  const hoodToHopperGapMm = s.hopperInletYZ[0] - hoodOutEndY;
 
   return {
     centerDistanceMm: Number(C.toFixed(3)),
@@ -432,24 +431,23 @@ export function evaluateIntakeBallPath(
   if (t < 0.72) {
     const k = (t - 0.28) / 0.44;
     const sRol = (s.rollerCenterYZ[0] - s.bsloYZ[0]) * ty + (s.rollerCenterYZ[1] - s.bsloYZ[1]) * tz;
-    const dist = sRol + k * (218 - sRol);
+    const dist = sRol + k * (C - sRol);
     const y = s.bsloYZ[0] + ty * dist + ny * s.ballCenterN;
     const z = s.bsloYZ[1] + tz * dist + nz * s.ballCenterN;
     return { x: laneX, y, z, stage: 'elevator_carry' };
   }
   if (t < 0.84) {
     const k = (t - 0.72) / 0.12;
-    const startY = s.bsloYZ[0] + ty * 218 + ny * s.ballCenterN;
-    const startZ = s.bsloYZ[1] + tz * 218 + nz * s.ballCenterN;
-    const hopInBallY = s.hopperInletYZ[0] + s.ballRadius + 1.5;
-    const hopInBallZ = s.hopperInletYZ[1] + 8;
-    const y = startY + k * (hopInBallY - startY) + Math.sin(k * Math.PI) * 14;
-    const z = startZ + k * (hopInBallZ - startZ);
+    const dPhi = Math.atan2(ny, nz); // ~24° from +Z -> sweep up to 90° (+Y)
+    const ang = dPhi + (Math.PI / 2 - dPhi) * k;
+    const r = s.ballCenterN + (s.crestPushRadiusMm - s.ballCenterN) * k;
+    const y = s.bshiYZ[0] + Math.sin(ang) * r;
+    const z = s.bshiYZ[1] + Math.cos(ang) * r;
     return { x: laneX, y, z, stage: 'upper_transfer' };
   }
   const k = (t - 0.84) / 0.16;
-  const startY = s.hopperInletYZ[0] + s.ballRadius + 1.5;
-  const startZ = s.hopperInletYZ[1] + 8;
+  const startY = s.bshiYZ[0] + s.crestPushRadiusMm;
+  const startZ = s.bshiYZ[1];
   const endY = s.hopperExitYZ[0] + s.ballRadius + 1.5;
   const endZ = s.hopperExitYZ[1] - 18;
   const y = startY + k * (endY - startY);

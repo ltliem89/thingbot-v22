@@ -30,6 +30,7 @@ import {
   V22MechKinematics,
 } from '../scene/buildV22Mechanical';
 import { PhysicalBallSystem, S3CycleStep } from '../domain/ballSystemR2';
+import { P02_CONVEYOR_SPEC } from '../domain/intakePhysics';
 
 type ViewMode = 'v22clean' | 'partial16' | 'coupon' | 'envelope';
 
@@ -547,7 +548,7 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
               while (simAccumRef.current >= FIXED_DT) {
                 simAccumRef.current -= FIXED_DT;
                 if (!sys.s3.powerLost) {
-                  a.beltS = (a.beltS + FIXED_DT * 220) % 512; // 0.22 m/s nominal target
+                  a.beltS = (a.beltS + FIXED_DT * 220) % P02_CONVEYOR_SPEC.beltLengthMm; // 0.22 m/s nominal target (GT2-608)
                   a.wheelAngle += FIXED_DT * 7.38; // ~0.24 m/s on Ø65 mm wheel
                   if (spawnQueueRef.current > 0) {
                     spawnTimerRef.current -= FIXED_DT;
@@ -759,7 +760,7 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
         </div>
         <div className="mt-0.5 text-[11px] text-slate-600 tabular-nums">
           {mode === 'v22clean'
-            ? 'B=244 (279/290) · v_r/v_b=1,122× · δ=4,0 mm · Pure-U C1 314,8 mm (7,6°–23,2°) · PASS-SỐ / CHƯA THỬ VẬT LÝ'
+            ? 'B=244 (279/290) · GT2-608 (C=268, 66°) · v_r/v_b=1,122× · δ=4,0 mm · Pure-U 316 mm (3,1°–26,9°) · PASS-SỐ / CHƯA THỬ VẬT LÝ'
             : mode === 'partial16'
               ? 'ĐỐI CHỨNG CŨ (còn FAST*, 7 cụm lơ lửng, hở DRSH 14,5 mm, cờ lật ngang)'
               : mode === 'coupon'
@@ -1130,7 +1131,8 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
                         setPlaying(false);
                         animStateRef.current.playing = false;
                         if (!sys.s3.powerLost) {
-                          animStateRef.current.beltS = (animStateRef.current.beltS + 0.02 * 220) % 512;
+                          animStateRef.current.beltS =
+                            (animStateRef.current.beltS + 0.02 * 220) % P02_CONVEYOR_SPEC.beltLengthMm;
                         }
                         sys.step(0.02, 0, 0, animStateRef.current.beltS);
                         syncHudFromSystem(sys);

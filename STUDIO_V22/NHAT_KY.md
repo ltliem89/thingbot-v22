@@ -169,3 +169,28 @@ Sao chép mục dưới vào nhật ký của bản làm việc, không xóa l�
   - Dịch chuyển tức thời `ISOLATE_ONE`: `66,61 / 251,02 mm` → **0 teleport (`≤ 15,0 mm`/bước `20 ms`)**.
   - Va chạm giữa 8 bóng đồng thời khi xả qua cầu: `30,01 mm` → **`40,72 mm` (+0,72 mm)**.
 - **Trạng thái trung thực:** Kiểm chứng hiện tại là **`PASS-SỐ` / `PASS-HÌNH-HỌC` / `PASS-MÔ PHỎNG TIẾP XÚC`**. **`T10` = `CHƯA THỬ VẬT LÝ`**, **`43/43` bài kiểm phần cứng = `BLOCKED`**, **`Nước = FAIL` → khóa cứng leo Đất**.
+
+---
+
+## Checkpoint 2026-12-26 · Nâng thang nâng `GT2-608` (`C=268 mm, 66°`), dốc răng lược & hộc hứng kín đỉnh chuyển tiếp vào `Pure-U`
+
+- **Vấn đề vật lý gốc do người dùng phát hiện:**
+  - `"Nó chỗ vô lí khi truyền bóng dưới lên làm sao vào máng chữ u trên được?"` và `"hiện tại không có chỗ chứa bóng ở trên, bóng lên bị rớt"`.
+  - Nguyên nhân thật: Thang nâng cũ `GT2-512` (`C=220 mm`, `α=61,73°`, `BSHI=[236; −84,2]`) có đỉnh bóng thấp hơn miệng `Pure-U` (`Y=314`) tới **44–62 mm**, và đáy `pure_u_trough` bắt đầu ở `arc=28 mm` để hở miệng bên dưới đỉnh băng khiến bóng không thể vào được máng hoặc bị rơi tự do.
+- **Giải pháp cơ khí đã triển khai (giữ nguyên `M1–M4`, `S1–S5`, `BSLO`, hốc bánh `X=±122`, tay cờ `X=−108`, chốt `S1 (190, 90)`, `transmission.ts` T05 chỉ đọc, `model.json` & `SHA256SUMS.txt` chỉ đọc):**
+  1. **Nâng thang nâng lên dây kín chuẩn `GT2-608`:** `C=268,000 mm`, `α=66,0°`, **38 răng/cánh chính xác**, bước `76 mm`, `BSHI=[287,072; −89,005]`, `BSLO=[42,2415; 20,0]` (giữ nguyên). Con lăn `Ø60` tại `[72,20; 94,408]` (`nip=36,000 mm`, `δ=4,000 mm`), trục trung gian `jack=[93,541; 81,387]` (`BSLO=80,000`, `rol=25,000`), tỉ số `v_r/v_b=1,122×`. Nắp trước `s=23,0..244,0` (hở con lăn `+3,03 mm`).
+  2. **Thanh kéo thấp & dốc răng lược (comb-plate ramp):** Giữ chiều dài đầu cánh gạt `rTip=38,0 mm` (hở sàn `BSLO` `+4,25 mm`, hở con lăn `+12,26 mm`), hạ thanh kéo nhôm ngoài xuống `n≤16,5` (dày `2,84 mm`). Dựng `intake_crest_ramp` rộng `16 mm` (`X∈[−8..+8]`, nằm lọt giữa 2 má cánh `±[10..24]`), offset `−23,8 mm` đẩy tâm bóng từ `r=34,16 → 49,5 mm` qua đỉnh `BSHI` lên đúng miệng `Pure-U`.
+  3. **Hộc hứng kín ở đỉnh (xóa bỏ khoảng hở rơi bóng):** Bổ sung `intake_upper_canopy` (nắp cong trên `+24,75 mm`), `intake_crest_guide` (vách chặn sau `Z=−110,8`, rộng `53,5 mm` tại `X=−0,5`, hở cột leo `2,2 mm`), `upper_catch_left_wall` (vách bịt trái `X=−26,8`, hở má cánh `1,30 mm`), `upper_catch_side_floor` (sàn chuyển tiếp bên phải `X=26,8`, `Y=312,75`, nghiêng `−3°` chồng khít `pure_u_trough` bắt đầu ở `arc=25,0 mm`), và `upper_catch_front_cheek` (`Z=−62,0`).
+  4. **Liên tục `Pure-U` dốc xuống `S3`:** `Y: 336,57 → 252,00` (`L=315,99 mm`, dư `+18,49 mm` @ `42,5 mm`), dốc đơn điệu `3,03°–26,83°` (`≥ 2,1×` góc ma sát lăn `1,43°`), `bridgeWaitY=252,0` nối cầu nghiêng `41,8°` xuống chốt `S1 (190, 90)`. Siết neo cáp tời `pAnch.z = cableZ + 6` để giữ khoảng hở cáp tời `≥ 22,58 mm`.
+- **Tệp đã sửa:** `src/domain/intakePhysics.ts`, `src/domain/ballSystemR2.ts`, `src/scene/buildV22Mechanical.ts`, `src/components/Viewport3D.tsx`, `tests/v22.test.ts` (cập nhật `P0-02` & `P1`, giữ nguyên `T05`).
+- **Kết quả kiểm chứng độc lập (trước sửa va chạm cuối → sau sửa):**
+  - `intake_crest_ramp` (đường tĩnh): `18,09` → `19,34` → **`20,03 mm`** @ `u=0,560` (sạch).
+  - `upper_catch_side_floor` (đường tĩnh): `17,87` → `19,65` → **`20,20 mm`** @ `u=0,623` (sạch).
+  - `upper_catch_left_wall` (cánh nâng quay `beltS=0..608`): `0,00` → **`1,30 mm`** @ `beltS=272` (sạch).
+  - `winch_cable_3` (đường tĩnh): `21,14` → **`22,58 mm`** @ `u=0,573` (đạt `≥ 22,0 mm`).
+  - `intake_crest_guide`: `20,62 mm` (tĩnh) / `0,20 mm` (cánh quay). `intake_upper_canopy`: `20,50 mm` (tĩnh) / `19,31 mm` (cánh quay). `pure_u_trough`: `19,78 mm` (tĩnh) / `0,07 mm` (cánh quay). `pure_u_rear_wall`: `19,82 mm` (tĩnh) / `0,25 mm` (cánh quay). `pure_u_lid`: `21,75 mm`.
+  - Xả động `CROSSING_BRIDGE` / `DISCHARGING` (`S1 = −57,61° / −48° / −19° / −6°`): `chute_floor = 20,00 mm`, `s3_bridge_trough = 20,05 mm`, `s3_bridge_wall = 22,59 mm`; `S1 = +82°` gập: `38,31 mm`.
+  - `auditIntakeUniformity()` 7/7 `true`, `auditP02ConveyorClearances()` 9/9 `true` (`hoodToHopperGapMm = 27,16 mm`), `auditSweptTrackCollisions()` 8/8 `true`.
+  - **Bộ test `tests/v22.test.ts`: `25/25 PASS`** (kể cả `P3-3D`, `P3-S3`, `T05` gốc nguyên vẹn). **12/12 test bóng bắt buộc: 0 FAIL** (`T10 = CHƯA THỬ VẬT LÝ`).
+- **Trạng thái trung thực:** Tất cả kiểm chứng hiện tại là **`PASS-SỐ` / `PASS-HÌNH-HỌC` / `PASS-MÔ PHỎNG TIẾP XÚC`**. **`T10 = CHƯA THỬ VẬT LÝ`**, **`43/43` kiểm phần cứng thật = `BLOCKED`**, **`Nước = FAIL` → khóa cứng leo Đất**. Không push lên `main`.
+

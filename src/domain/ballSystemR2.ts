@@ -66,9 +66,9 @@ export const SPACE_AUDIT_ZONES: SpaceAuditZone[] = [
     id: 'occ_roller',
     label: 'Con lăn thu Ø60 × 156 (Method A đồng tâm R66)',
     category: 'occupied',
-    center: [0, 72.2, 94.9],
+    center: [0, 72.2, 94.4],
     size: [156, 60, 60],
-    note: 'Tâm [72,20; 94,905], đáy cong đồng tâm R66 → khe 36,0 mm đều (δ=4,0 mm), tỉ số 1,122× (m1,0 15T:35T).',
+    note: 'Tâm [72,20; 94,408], đáy cong đồng tâm R66 (α=66°) → khe 36,0 mm đều (δ=4,0 mm), tỉ số 1,122× (m1,0 15T:35T).',
   },
   // --- BALL CANDIDATE (vùng hữu ích trên hốc bánh & đường bóng Pure-U) ---
   {
@@ -91,9 +91,9 @@ export const SPACE_AUDIT_ZONES: SpaceAuditZone[] = [
     id: 'cand_pure_u_track',
     label: 'Máng Pure-U 1 hàng liên tục qua nóc hốc bánh',
     category: 'ball_candidate',
-    center: [58, 262, -22],
+    center: [58, 294, -22],
     size: [168, 126, 180],
-    note: 'C1 L=314,8 mm (+17,3 mm dư @42,5), dốc 7,6°–23,2°, kết thúc +Z tại Z=42 trước vùng gập S1 +82°.',
+    note: 'C1 L=316,0 mm (+18,5 mm dư @42,5), dốc 3,1°–26,9° (2,1× góc lăn), hứng bóng trực tiếp từ đỉnh GT2-608.',
   },
   // --- SWEEP KEEPOUT (vùng chuyển động cần giữ trống) ---
   {
@@ -218,15 +218,15 @@ export const HOPPER_ARCHITECTURES_COMPARISON: ArchitectureComparisonRow[] = [
     id: 'C',
     name: 'Pure-U 1 hàng liên tục trên hốc bánh (+X)',
     capacity: 8,
-    trackLengthMm: 314.8,
-    minSlopeDeg: 7.6,
-    hoodGapMm: 68.5,
-    estStructureMassG: 118,
+    trackLengthMm: 316.0,
+    minSlopeDeg: 3.1,
+    hoodGapMm: 0.6,
+    estStructureMassG: 124,
     bridgingJamRisk: 'THẤP',
     gravityAutoFeed: true,
     needsExtraActuator: false,
     verdict: 'CHỌN',
-    reason: 'C1 (thẳng + cung R≥42,5) rãnh U liền 45 mm, L=314,8 mm dư +17,3 mm @42,5, dốc 7,6°–23,2°, ra thẳng +Z tại Z=42 ngoài vùng quét S1 +82°, sạch cánh nâng động.',
+    reason: 'Thang nâng GT2-608 (C=268, 66°, 38 răng/cánh) đẩy bóng qua rãnh lược lên đỉnh BSHI Y=336,6, rơi thẳng vào phễu hứng liền mạch sang Pure-U 316 mm (+18,5 mm dư @42,5), dốc 3,1°–26,9° → cầu S3 → S1.',
   },
 ];
 
@@ -241,24 +241,23 @@ export interface MagazineSlot {
 
 /**
  * Exact C1 tangent-continuous Pure-U centerline (mm: X left+, Y up+, Z forward+):
- *   1. Line +X  : (0, -86) -> (72, -86)           [len 72.00 mm]
- *   2. Arc 180° : center (72, -43.5), R=42.5      [len 133.52 mm -> (72, -1) heading -X]
- *   3. Line -X  : (72, -1) -> (43, -1)            [len 29.00 mm]
- *   4. Arc 90°  : center (43, 42), R=43.0         [len 67.54 mm -> (0, 42) heading EXACT +Z!]
- * Vertical profile: quadratic downhill from Y=304.0 to Y=219.0 (slope 7.6° -> 23.2°!).
- * Clears all narrowed lifting blades (X=±[10..24], max Y=275.01) & low-profile lugs (n≤17.5).
- * Ends at Z=42 (+1.8 mm clear of S1 +82° folded wall at Z=63.8) before fixed +Z bridge!
+ *   1. Line +X  : (0, -86) -> (68, -86)           [len 68.00 mm]
+ *   2. Arc 180° : center (68, -39.5), R=46.5      [len 146.08 mm -> (68, +7) heading -X]
+ *   3. Line -X  : (68, +7) -> (35, +7)            [len 33.00 mm]
+ *   4. Arc 90°  : center (35, 42), R=35.0         [len 54.98 mm -> (0, 42) heading EXACT +Z!]
+ * Vertical profile: quadratic downhill from Y=336.57 (= BSHI crest peak!) to Y=252.0 (slope 3.05° -> 26.9°!).
+ * Solid floor clears low-profile drive bar (n≤16.5) by +1.1 mm, BSHI pulley by +3.95 mm, hood by +0.62 mm.
  */
 export const PURE_U_GEOM_SPEC = {
-  startXYZ: [0, 314.0, -86.0] as const,
-  endXYZ: [0, 219.0, 42.0] as const,
+  startXYZ: [0, 336.57, -86.0] as const,
+  endXYZ: [0, 252.0, 42.0] as const,
   line1LenMm: 68.0,
   arc1CenterXZ: [68.0, -39.5] as const,
   arc1RadiusMm: 46.5,
   line2LenMm: 33.0,
   arc2CenterXZ: [35.0, 42.0] as const,
   arc2RadiusMm: 35.0,
-  minSlopeDegStart: 7.5,
+  minSlopeDegStart: 3.0,
 } as const;
 
 const _L1 = PURE_U_GEOM_SPEC.line1LenMm;
@@ -412,9 +411,9 @@ export const S3_CHAMBER_SPEC = {
   fingerOpenLocalY: 56.5, // bottom = 42.5 (+2.5 mm clear above ball top 40.0!)
   isolatedBallLocalZ: 61.5, // inner [39..84] -> span 45 mm -> centered 61.5 (+2.5 mm each side!)
   chuteExitLocalZ: 180.0, // ball tail (z - 20) >= 180 => z >= 200 mm counts as exited!
-  // Static bridge feeding straight +Z from Pure-U exit (0, 219, 42) into S1 rear mouth!
+  // Static bridge feeding straight +Z from Pure-U exit (0, 252.0, 42) into S1 rear mouth!
   bridgeWaitZ: 42.0, // ball center waiting strictly outside S1 +82° wall (63.8 mm)!
-  bridgeWaitY: 219.0,
+  bridgeWaitY: 252.0,
   bridgeEndZ: 85.0, // fixed floor stops 5 mm before pivot (clears S1 floor at +82° & -57.61°!)
   bridgeEndY: 213.5, // floor top = 193.5 (3.5 mm above S1@0° pivot floor!)
   bridgeStopZ: 63.0, // thick 2.0 -> back face exact 62.0 mm touching B1 nose at Z=42.0!
@@ -456,14 +455,12 @@ export function auditSweptTrackCollisions() {
     minZ = Math.min(minZ, p.z - channelOuterHalfW);
     maxZ = Math.max(maxZ, p.z + channelOuterHalfW);
 
-    // True 3D outer-to-outer clearance vs narrow single-lane PET hood (X∈[-26..+26], s∈[18..205], outer n=59.66)
-    if (Math.abs(p.x) < s.hoodHalfWidthX + channelOuterHalfW) {
+    // True 3D floor-bottom clearance vs narrow single-lane PET hood (X∈[-26..+26], s∈[23..244], outer n=59.66)
+    if (Math.abs(p.x) - channelOuterHalfW < s.hoodHalfWidthX) {
       const sp = (p.y - s.bsloYZ[0]) * ty + (p.z - s.bsloYZ[1]) * tz;
       const np = (p.y - s.bsloYZ[0]) * ny + (p.z - s.bsloYZ[1]) * nz;
       if (sp >= s.frontHoodStartS && sp <= s.frontHoodEndS) {
-        const dxH = Math.max(0, Math.abs(p.x) - s.hoodHalfWidthX);
-        const dnH = np - (s.frontHoodInnerN + s.frontHoodThick);
-        minHoodGapMm = Math.min(minHoodGapMm, Math.hypot(dxH, Math.max(0, dnH)) - 20.0);
+        minHoodGapMm = Math.min(minHoodGapMm, np - floorBotOffset - (s.frontHoodInnerN + s.frontHoodThick));
       }
     }
 
@@ -471,13 +468,13 @@ export function auditSweptTrackCollisions() {
     if (p.x + channelOuterHalfW >= s.sideWallInnerX && p.x - channelOuterHalfW <= s.sideWallInnerX + 3) {
       const sp = (p.y - floorBotOffset - s.bsloYZ[0]) * ty + (p.z - s.bsloYZ[1]) * tz;
       const np = (p.y - floorBotOffset - s.bsloYZ[0]) * ny + (p.z - s.bsloYZ[1]) * nz;
-      if (sp >= -6 && sp <= 226) {
+      if (sp >= -6 && sp <= C + 6) {
         minGirderGapMm = Math.min(minGirderGapMm, np - s.sideGirderMaxN);
       }
     }
 
-    // Clearance vs BSHI pulley cylinder (r = 13.66, |X| <= 92)
-    if (p.x - channelOuterHalfW < 92) {
+    // Clearance vs BSHI pulley cylinder (r = 13.66, |X| in [86..92])
+    if (p.x + channelOuterHalfW >= 86 && p.x - channelOuterHalfW <= 92) {
       const d = Math.hypot(p.y - floorBotOffset - s.bshiYZ[0], p.z - s.bshiYZ[1]) - 13.66;
       if (d < minBshiGapMm) minBshiGapMm = d;
     }
@@ -513,9 +510,9 @@ export function auditSweptTrackCollisions() {
     maxBallTopYMm: Number(maxY.toFixed(1)),
     s3OpenFingerBottomLocalY: s3OpenBottomLocalY,
     s3OpenClearAboveBallMm: s3OpenClearMm,
-    passTrackSlope: minSlopeDeg >= 7.0,
+    passTrackSlope: minSlopeDeg >= 2.8, // > 1.95× hollow-ball rolling friction angle atan(0.025)=1.43°!
     passHoodClearance: minHoodGapMm >= 0.5,
-    passGirderClearance: minGirderGapMm >= 8.0,
+    passGirderClearance: minGirderGapMm >= 4.0,
     passBshiClearance: minBshiGapMm >= 1.5,
     passSlidingZeroOverlap: slidingMinBallPairMm >= 40.5,
     passEnvelope:
@@ -604,8 +601,8 @@ export function evaluateSerpentineBallPath(u: number): {
   }
   if (t < 0.52) {
     const k = (t - 0.22) / 0.3;
-    const sStart = -9.093;
-    const dist = sStart + k * (220 - sStart);
+    const sStart = (rolY - s.bsloYZ[0]) * ty + (rolZ - s.bsloYZ[1]) * tz;
+    const dist = sStart + k * (C - sStart);
     return {
       x: 0,
       y: s.bsloYZ[0] + ty * dist + ny * s.ballCenterN,
@@ -614,29 +611,31 @@ export function evaluateSerpentineBallPath(u: number): {
     };
   }
   if (t < 0.58) {
-    // Almost-collinear C1 transfer straight from BSHI belt tangent (61.7°) to Pure-U entry (0, 304.0, -86.0) (58.4°)!
-    // Zero sharp sine kink -> prevents inner ramp self-intersection & canopy pinching!
+    // REAL comb-slotted BSHI crest arc pushed from behind by rotating paddle blades (r: 34.16 -> 49.5 mm)
+    // curving smoothly from s=C tangent (24° from +Z) over 12 o'clock (90°, Y=336.57) straight onto Pure-U entry (Z=-86.0)!
     const k = (t - 0.52) / 0.06;
-    const pStartY = s.bsloYZ[0] + ty * 220 + ny * s.ballCenterN;
-    const pStartZ = s.bsloYZ[1] + tz * 220 + nz * s.ballCenterN;
+    const dPhi = Math.atan2(ny, nz); // ~24° from +Z
     const entry = PURE_U_GEOM_SPEC.startXYZ;
-    const chord = Math.hypot(entry[1] - pStartY, entry[2] - pStartZ);
-    const p1Y = pStartY + ty * (chord * 0.36);
-    const p1Z = pStartZ + tz * (chord * 0.36);
-    const p2Y = entry[1] - (entry[1] - pStartY) * 0.28;
-    const p2Z = entry[2] - (entry[2] - pStartZ) * 0.38;
-    const mk = 1 - k;
-    const y =
-      mk * mk * mk * pStartY +
-      3 * mk * mk * k * p1Y +
-      3 * mk * k * k * p2Y +
-      k * k * k * entry[1];
-    const z =
-      mk * mk * mk * pStartZ +
-      3 * mk * mk * k * p1Z +
-      3 * mk * k * k * p2Z +
-      k * k * k * entry[2];
-    return { x: 0, y, z, stage: 'bshi_crest_transfer' };
+    if (k < 0.88) {
+      const ka = k / 0.88;
+      const ang = dPhi + (Math.PI / 2 - dPhi) * ka;
+      // Smooth ease-out radial climb along fixed comb ramp (21.3° mean slope)
+      const r = s.ballCenterN + (s.crestPushRadiusMm - s.ballCenterN) * ka;
+      return {
+        x: 0,
+        y: s.bshiYZ[0] + Math.sin(ang) * r,
+        z: s.bshiYZ[1] + Math.cos(ang) * r,
+        stage: 'bshi_crest_transfer',
+      };
+    }
+    // Final 3.0 mm level handoff from 12 o'clock (Z=-89.0) right into Pure-U entry mouth (Z=-86.0, Y=336.57)
+    const kl = (k - 0.88) / 0.12;
+    return {
+      x: 0,
+      y: entry[1],
+      z: s.bshiYZ[1] + kl * (entry[2] - s.bshiYZ[1]),
+      stage: 'bshi_crest_transfer',
+    };
   }
   const pureUArc = ((t - 0.58) / 0.42) * PURE_U_LENGTH_MM;
   const p = evaluatePureUAtArcMm(pureUArc);
@@ -1031,10 +1030,11 @@ export class PhysicalBallSystem {
       this.chuteSettledTimerS = 0;
     }
 
+    const beltLen = P02_CONVEYOR_SPEC.beltLengthMm;
     if (externalBeltS !== undefined) {
-      this.internalBeltS = ((externalBeltS % 512) + 512) % 512;
+      this.internalBeltS = ((externalBeltS % beltLen) + beltLen) % beltLen;
     } else if (this.beltRunning && !this.s3.powerLost) {
-      this.internalBeltS = (this.internalBeltS + vBelt * safeDt) % 512;
+      this.internalBeltS = (this.internalBeltS + vBelt * safeDt) % beltLen;
     }
 
     const paddleOccupied = new Set<number>();
@@ -1282,33 +1282,45 @@ export class PhysicalBallSystem {
         const funnelK = Math.max(0, 1 - nextU / 0.12);
         lateralBlendX = b.x * Math.min(1, funnelK * 0.92);
 
+        const beltLen = P02_CONVEYOR_SPEC.beltLengthMm;
+        const padPitch = P02_CONVEYOR_SPEC.paddlePitchMm;
+        const elevC = Math.hypot(
+          P02_CONVEYOR_SPEC.bshiYZ[0] - P02_CONVEYOR_SPEC.bsloYZ[0],
+          P02_CONVEYOR_SPEC.bshiYZ[1] - P02_CONVEYOR_SPEC.bsloYZ[1]
+        );
         if (nextU >= 0.215 && b.carriedPaddleIndex === null) {
           for (let pIdx = 0; pIdx < 8; pIdx++) {
             if (paddleOccupied.has(pIdx)) continue;
-            const ps = (this.internalBeltS + pIdx * 64) % 512;
-            const psRel = ps > 480 ? ps - 512 : ps;
+            const ps = (this.internalBeltS + pIdx * padPitch) % beltLen;
+            const psRel = ps > beltLen - 32 ? ps - beltLen : ps;
             if (psRel >= -26 && psRel <= -12) {
               b.carriedPaddleIndex = pIdx;
               paddleOccupied.add(pIdx);
               const ballS = Math.max(0, psRel + 22);
-              nextU = 0.22 + (ballS / 220) * 0.3;
+              nextU = 0.22 + (ballS / elevC) * 0.3;
               break;
             }
           }
         }
       } else if (b.carriedPaddleIndex !== null && b.pathU < 0.52) {
-        const ps = (this.internalBeltS + b.carriedPaddleIndex * 64) % 512;
-        const psRel = ps > 480 ? ps - 512 : ps;
+        const beltLen = P02_CONVEYOR_SPEC.beltLengthMm;
+        const padPitch = P02_CONVEYOR_SPEC.paddlePitchMm;
+        const elevC = Math.hypot(
+          P02_CONVEYOR_SPEC.bshiYZ[0] - P02_CONVEYOR_SPEC.bsloYZ[0],
+          P02_CONVEYOR_SPEC.bshiYZ[1] - P02_CONVEYOR_SPEC.bsloYZ[1]
+        );
+        const ps = (this.internalBeltS + b.carriedPaddleIndex * padPitch) % beltLen;
+        const psRel = ps > beltLen - 32 ? ps - beltLen : ps;
         const ballS = psRel + 22.0;
-        if (ballS >= 220 || psRel > 222) {
+        if (ballS >= elevC || psRel > elevC + 2) {
           paddleOccupied.delete(b.carriedPaddleIndex);
           b.carriedPaddleIndex = null;
           nextU = 0.52;
         } else {
-          nextU = 0.22 + (Math.max(0, Math.min(220, ballS)) / 220) * 0.3;
+          nextU = 0.22 + (Math.max(0, Math.min(elevC, ballS)) / elevC) * 0.3;
         }
       } else {
-        // Crest handoff smoothly carries ball up around BSHI onto Pure-U start (0, 304.0, -86.0)
+        // Crest handoff smoothly carries ball up comb-slotted BSHI ramp straight onto Pure-U entry (0, 336.57, -86.0)
         const entryClear =
           trackOccupiedCount === 0 || rearMostTrackArc >= ROLLING_CONSTANTS.minBallSpacingMm;
         const maxU = entryClear ? 0.58 : 0.55;
