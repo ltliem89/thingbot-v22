@@ -46,6 +46,11 @@ import {
 import { buildV22CandidateModel, scanCriticalInterferences } from '../src/domain/candidateV22';
 import { ACCEPTANCE_43, summarizeAcceptance } from '../src/domain/acceptance';
 import { computeTrialStats, leaveBallRouteDeadlineSec } from '../src/domain/matchSim';
+import {
+  auditP01Clearances,
+  auditP02ConveyorClearances,
+  evaluateIntakeBallPath,
+} from '../src/domain/intakePhysics';
 
 let passed = 0;
 function test(name: string, fn: () => void) {
@@ -431,6 +436,47 @@ test('T10-T11: P90 uses ceil(0.9n) and keeps DNF as +Infinity', () => {
   assert.equal(stFail.p90Sec, Infinity);
   assert.equal(stFail.pass165s, false);
   assert.equal(leaveBallRouteDeadlineSec(35, 165), 130);
+});
+
+// ================= P0-01 & P0-02 =================
+test('P0-01: drive U-bracket zero gap, lock-nuts <=290 mm, Ø56 caster clear, intake mouth >=156 mm', () => {
+  const r = auditP01Clearances();
+  assert.equal(r.motorToBracketGapMm, 0);
+  assert.equal(r.passDriveWidth, true);
+  assert.equal(r.totalWidthAtLockNutsMm, 287);
+  assert.equal(r.passCasterKeepout, true);
+  assert.ok(r.casterInnerToRailGapMm >= 4);
+  assert.ok(r.casterOuterMarginTo290Mm >= 1);
+  assert.equal(r.passMouthUnblocked, true);
+  assert.equal(r.intakeMouthClearWidthMm, 160);
+});
+
+test('P0-02: continuous ball elevator clears skid/wall/hood/floor/roller/hopper & path has zero jumps', () => {
+  const c = auditP02ConveyorClearances();
+  assert.equal(c.centerDistanceMm, 220);
+  assert.equal(c.zeroPaddleToSkidCollision, true);
+  assert.equal(c.zeroPaddleToWallCollision, true);
+  assert.equal(c.zeroPaddleToHoodCollision, true);
+  assert.equal(c.zeroPaddleToFloorCollision, true);
+  assert.equal(c.zeroPaddleToRollerCollision, true);
+  assert.equal(c.zeroHoodToHopperCollision, true);
+  assert.equal(c.ballCannotEscapeFrontGap, true);
+  assert.equal(c.rollerSqueezeValid, true);
+  assert.ok(c.paddleRetentionPct >= 55); // catches past Ø40 ball center!
+
+  // Sample 201 points u ∈ [0, 1] for C0 continuity & floor clearance (ball bottom >= 0)
+  let prev = evaluateIntakeBallPath(0, 0);
+  assert.ok(prev.y >= 20);
+  let maxStep = 0;
+  for (let i = 1; i <= 200; i++) {
+    const cur = evaluateIntakeBallPath(i / 200, 0);
+    assert.ok(cur.y >= 19.99, `Ball dipped below floor at u=${i / 200}: y=${cur.y}`);
+    const step = Math.hypot(cur.y - prev.y, cur.z - prev.z);
+    if (step > maxStep) maxStep = step;
+    prev = cur;
+  }
+  assert.ok(maxStep < 10, `Ball path discontinuity detected: maxStep=${maxStep.toFixed(2)} mm`);
+  assert.equal(prev.stage, 'hopper_settle');
 });
 
 console.log(`\nALL ${passed} V22 ENGINEERING TESTS PASSED (PASS-SỐ only; real hardware = BLOCKED).`);

@@ -69,3 +69,19 @@ Sao chép mục dưới vào nhật ký của bản làm việc, không xóa l�
   - Cửa `S3` 2 ngón tuần tự chạy chu trình **Xả 1 bóng** trực quan.
   - Trục tời `DRSH` liền suốt `X=-34..+64`, tang quay đồng bộ `80T`/`20T`/cóc `18T` **2 lẫy lệch nửa bước**, cáp 2 nhánh cập nhật chiều dài động theo hành trình `0..260 mm` (ống ngoài `380 mm` → chồng `120 mm`).
 - **Lưu ý trung thực:** Đây là mô hình nguyên lý 3D **chưa phải CAD STEP xuất in**; các phép kiểm vật lý `43/43` vẫn giữ **BLOCKED** và khóa leo Đất (`Nước = FAIL`) vẫn giữ hiệu lực.
+
+---
+
+## Checkpoint 2026-12-25 (P0-01 → P0-04) · Sửa lỗi bố trí bánh xe & thiết kế lại cơ cấu cuốn bóng Ø40
+
+- **Lỗi thật phát hiện trong `buildV22Mechanical.ts` trước khi sửa:**
+  - **P0-01a:** TT vàng (`X∈[43,69]`) hở **11 mm** tới dầm khung (`X∈[80,84]`), thiếu gá bắt vít.
+  - **P0-01b/c:** Trục `Ø5` thiếu bạc chặn trong (`X=±76`), ê-cu khóa ngoài (`X=±143,5`) và gối đỡ mặt bích ổ `625ZZ` (`X=±82`).
+  - **P0-01d (NGHIÊM TRỌNG):** Thanh ngang caster `Box(268,6,36)` tại `Y=38` chắn ngang **100% miệng hút bóng (`X∈[-80,+80]`)**.
+  - **P0-02a (NGHIÊM TRỌNG):** Dấu góc `plate.rotation.x` bị đảo (`+61,73°` thay vì căn hệ tọa độ cục bộ `rot.x = -28,271°`).
+  - **P0-02b:** Thiếu tấm tựa bóng liên tục dọc dốc `61,73°` và nắp chắn trước giữ bóng Ø40.
+  - **P0-02c (NGHIÊM TRỌNG):** Khi quét cực quanh `BSLO`, cánh gạt `r=48 mm` **đâm xuống âm sàn `Y=-5,7 mm`** và **đâm vào con lăn `Ø60` (`-3,7 mm`)**! Đã sửa còn **`rTip = 38,0 mm`** (vẫn giữ **59,6%** đường kính bóng Ø40, vượt tâm bóng; dư sàn **`+4,24 mm`**, dư con lăn **`+6,1 mm`**).
+  - **P0-02d/e/f:** Dây đai tách ra `X=±89` ngoài vách (`X=±81..84`) có tai kẹp nối cánh gạt; máng chuyển tiếp cong dưới từ `PET1` (`Y=6,2, Z=92`) qua con lăn (khe `34,45 mm`, ép `5,55 mm`) lên dải đỡ giữa (`n=14,16`); phễu `2×4` nâng & căn lại `[260, -28] → [220, +78]` (**20,67°**, dư **`+7,7 mm`** trên nắp PET tại `s=205`).
+- **Tệp đã sửa / thêm:** `src/domain/intakePhysics.ts`, `src/scene/buildV22Mechanical.ts`, `src/components/Viewport3D.tsx` (`Cắt dọc`, `Cắt ngang`, `Thả 1 bóng`, `Thả 8 bóng`), `tests/v22.test.ts` (thêm test P0-01 & P0-02 + quét 201 điểm liên tục).
+- **Ghi chú trung thực:** Toàn bộ kiểm chứng hiện tại là **`PASS-SỐ` hình học / mô phỏng**. **43/43** bài kiểm vật lý trên phần cứng thật vẫn là **`BLOCKED`**; khóa leo Đất (`Nước = FAIL`) vẫn giữ nguyên. Chưa push lên GitHub vì môi trường không có quyền ghi/token GitHub.
+

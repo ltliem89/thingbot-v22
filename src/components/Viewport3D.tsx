@@ -23,7 +23,9 @@ import {
   RepoPart,
 } from '../scene/loadPartial16';
 import {
+  BallTestMode,
   buildV22MechanicalRobot,
+  CutawayMode,
   V22MechHandle,
   V22MechKinematics,
 } from '../scene/buildV22Mechanical';
@@ -42,6 +44,8 @@ const CAMERA_PRESETS: Record<
   repoFront: { pos: [0, 210, 620], target: [0, 185, -10] },
   repoSide: { pos: [620, 210, -10], target: [0, 185, -10] },
   repoTop: { pos: [0, 740, 1], target: [0, 140, -10] },
+  cutLong: { pos: [370, 152, 26], target: [0, 144, 14] },
+  cutCross: { pos: [0, 315, -72], target: [0, 134, 8] },
   couponIso: { pos: [215, 225, 245], target: [0, 4, 0] },
   couponTop: { pos: [0, 355, 1], target: [0, 0, 0] },
   envelopeIso: { pos: [430, 340, 470], target: [0, 180, 0] },
@@ -66,6 +70,8 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
   const [showKeepout, setShowKeepout] = useState(true);
   const [casterYaw, setCasterYaw] = useState(0);
   const [dischargeTick, setDischargeTick] = useState(0);
+  const [cutaway, setCutaway] = useState<CutawayMode>('none');
+  const [ballTest, setBallTest] = useState<BallTestMode>('idle');
 
   // Partial-16 interactive state
   const [repoLoading, setRepoLoading] = useState(true);
@@ -103,6 +109,8 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
     casterYaw: number;
     dischargePhase: number;
     showKeepout: boolean;
+    ballTestMode: BallTestMode;
+    ballTestTime: number;
   }>({
     mode: 'v22clean',
     playing: true,
@@ -120,6 +128,8 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
     casterYaw: 0,
     dischargePhase: 0,
     showKeepout: true,
+    ballTestMode: 'idle',
+    ballTestTime: 0,
   });
 
   // Sync UI state -> refs + scene visibility
@@ -133,6 +143,7 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
     a.flagTarget = flagArm;
     a.casterYaw = (casterYaw * Math.PI) / 180;
     a.showKeepout = showKeepout;
+    a.ballTestMode = ballTest;
 
     const h = handlesRef.current;
     if (h) {
@@ -153,6 +164,7 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
       v22.setShowField(showField);
       v22.setShowEnvelope(showRepoEnv);
       v22.setShowKeepout(showKeepout);
+      v22.setCutawayMode(cutaway);
     }
     const p16 = partial16Ref.current;
     if (p16) {
@@ -175,6 +187,8 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
     showOpenBudget,
     showKeepout,
     casterYaw,
+    cutaway,
+    ballTest,
     playing,
     explode,
     mast,
@@ -361,6 +375,8 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
       explode: 0,
       wheelAngleL: 0,
       wheelAngleR: 0,
+      ballTestMode: 'idle',
+      ballTestTime: 0,
     };
 
     function afterDraw(cb: () => void) {
@@ -436,6 +452,9 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
           if (a.playing && !isSoftwareGl) {
             a.beltS = (a.beltS + dt * 220) % 512; // 0.22 m/s nominal target!
             a.wheelAngle += dt * 7.38; // ~0.24 m/s on Ø65 mm wheel
+            if (a.ballTestMode !== 'idle') {
+              a.ballTestTime += dt;
+            }
             animating = true;
           }
           if (a.dischargePhase > 0) {
@@ -454,6 +473,8 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
           v22Kin.explode = a.explode;
           v22Kin.wheelAngleL = a.wheelAngle;
           v22Kin.wheelAngleR = a.wheelAngle;
+          v22Kin.ballTestMode = a.ballTestMode;
+          v22Kin.ballTestTime = a.ballTestTime;
           v22.applyKinematics(v22Kin);
         }
 
@@ -589,7 +610,13 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
       <div className="pointer-events-none absolute top-4 left-4 z-10 rounded-lg border border-slate-300/90 bg-[#F8FAFC]/95 px-3.5 py-2.5 text-[#0F172A] shadow-sm">
         <div className="text-xs font-semibold tracking-tight">
           {mode === 'v22clean'
-            ? 'HG-1 V22 (Sạch) · Đã khép kín truyền động & bỏ chi tiết rác'
+            ? `HG-1 V22 · P0-01/P0-02 Đã sửa cơ khí (PASS-SỐ hình học${
+                cutaway === 'longitudinal'
+                  ? ' · Mặt cắt dọc'
+                  : cutaway === 'transverse'
+                    ? ' · Mặt cắt ngang'
+                    : ''
+              })`
             : mode === 'partial16'
               ? `Mô hình gốc repo (partial-16 · ${repoPartsCount || 345} chi tiết)`
               : mode === 'coupon'
@@ -598,7 +625,7 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
         </div>
         <div className="mt-0.5 text-[11px] text-slate-600 tabular-nums">
           {mode === 'v22clean'
-            ? 'Đai kín GT2 512 (C=220) · Đảo chiều m1.0 20:28 · Tay cờ 0° thẳng đứng · Cóc đôi + cáp động · Caster Ø56 sạch vách'
+            ? 'TT gá chữ U + khóa trục 287 mm · Càng caster rời (miệng 160 mm mở) · Đỡ giữa + gạt đôi + nắp PET · Phễu nghiêng 20,7°'
             : mode === 'partial16'
               ? 'ĐỐI CHỨNG CŨ (còn FAST*, 7 cụm lơ lửng, hở DRSH 14,5 mm, cờ lật ngang)'
               : mode === 'coupon'
@@ -853,6 +880,64 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
                 </button>
                 {mode === 'v22clean' && (
                   <>
+                    <button
+                      onClick={() => {
+                        const next: CutawayMode =
+                          cutaway === 'longitudinal' ? 'none' : 'longitudinal';
+                        setCutaway(next);
+                        goToPreset(next === 'longitudinal' ? 'cutLong' : 'repoIso');
+                      }}
+                      className={`rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                        cutaway === 'longitudinal'
+                          ? 'border-orange-400 bg-orange-50 text-orange-800'
+                          : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      Cắt dọc
+                    </button>
+                    <button
+                      onClick={() => {
+                        const next: CutawayMode =
+                          cutaway === 'transverse' ? 'none' : 'transverse';
+                        setCutaway(next);
+                        goToPreset(next === 'transverse' ? 'cutCross' : 'repoIso');
+                      }}
+                      className={`rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                        cutaway === 'transverse'
+                          ? 'border-orange-400 bg-orange-50 text-orange-800'
+                          : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      Cắt ngang
+                    </button>
+                    <button
+                      onClick={() => {
+                        const next: BallTestMode = ballTest === 'single' ? 'idle' : 'single';
+                        setBallTest(next);
+                        if (next !== 'idle') setPlaying(true);
+                      }}
+                      className={`rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                        ballTest === 'single'
+                          ? 'border-amber-500 bg-amber-50 text-amber-900'
+                          : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      Thả 1 bóng
+                    </button>
+                    <button
+                      onClick={() => {
+                        const next: BallTestMode = ballTest === 'eight' ? 'idle' : 'eight';
+                        setBallTest(next);
+                        if (next !== 'idle') setPlaying(true);
+                      }}
+                      className={`rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                        ballTest === 'eight'
+                          ? 'border-amber-500 bg-amber-50 text-amber-900'
+                          : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      Thả 8 bóng
+                    </button>
                     <button
                       onClick={() => {
                         if (chuteAngle > 0) setChuteAngle(-19);
