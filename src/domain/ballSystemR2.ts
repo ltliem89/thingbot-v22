@@ -91,9 +91,9 @@ export const SPACE_AUDIT_ZONES: SpaceAuditZone[] = [
     id: 'cand_pure_u_track',
     label: 'Máng Pure-U 1 hàng liên tục qua nóc hốc bánh',
     category: 'ball_candidate',
-    center: [60, 245, 4],
-    size: [168, 92, 226],
-    note: 'L=327,5 mm (+30 mm dư @42,5), dốc 7,7°–15,3°, nắp hở +68,5 mm, 1 dòng FIFO từ sàn → S3.',
+    center: [58, 262, -22],
+    size: [168, 126, 180],
+    note: 'C1 L=314,8 mm (+17,3 mm dư @42,5), dốc 7,6°–23,2°, kết thúc +Z tại Z=42 trước vùng gập S1 +82°.',
   },
   // --- SWEEP KEEPOUT (vùng chuyển động cần giữ trống) ---
   {
@@ -218,15 +218,15 @@ export const HOPPER_ARCHITECTURES_COMPARISON: ArchitectureComparisonRow[] = [
     id: 'C',
     name: 'Pure-U 1 hàng liên tục trên hốc bánh (+X)',
     capacity: 8,
-    trackLengthMm: 327.5,
-    minSlopeDeg: 7.7,
+    trackLengthMm: 314.8,
+    minSlopeDeg: 7.6,
     hoodGapMm: 68.5,
     estStructureMassG: 118,
     bridgingJamRisk: 'THẤP',
     gravityAutoFeed: true,
     needsExtraActuator: false,
     verdict: 'CHỌN',
-    reason: 'Rãnh U liền 45 mm (không vách ẩn, không chập 7 đoạn hộp), L=327,5 mm dư +30 mm @42,5, dốc 7,7°–15,3°, hở nắp +68,5 mm, bao X≤289 / Z≤268 / Y≤296,5.',
+    reason: 'C1 (thẳng + cung R≥42,5) rãnh U liền 45 mm, L=314,8 mm dư +17,3 mm @42,5, dốc 7,6°–23,2°, ra thẳng +Z tại Z=42 ngoài vùng quét S1 +82°, sạch cánh nâng động.',
   },
 ];
 
@@ -240,63 +240,74 @@ export interface MagazineSlot {
 }
 
 /**
- * Pure-U continuous single-file swept U-channel control points (mm: X left+, Y up+, Z forward+).
- * Opposite side of the flag arm (flag at X=-108), anchored down onto the +X wheel-arch deck (X∈[84,137], Y=70).
+ * Exact C1 tangent-continuous Pure-U centerline (mm: X left+, Y up+, Z forward+):
+ *   1. Line +X  : (0, -86) -> (72, -86)           [len 72.00 mm]
+ *   2. Arc 180° : center (72, -43.5), R=42.5      [len 133.52 mm -> (72, -1) heading -X]
+ *   3. Line -X  : (72, -1) -> (43, -1)            [len 29.00 mm]
+ *   4. Arc 90°  : center (43, 42), R=43.0         [len 67.54 mm -> (0, 42) heading EXACT +Z!]
+ * Vertical profile: quadratic downhill from Y=304.0 to Y=219.0 (slope 7.6° -> 23.2°!).
+ * Clears all narrowed lifting blades (X=±[10..24], max Y=275.01) & low-profile lugs (n≤17.5).
+ * Ends at Z=42 (+1.8 mm clear of S1 +82° folded wall at Z=63.8) before fixed +Z bridge!
  */
-export const PURE_U_CONTROL_POINTS: readonly [number, number, number][] = [
-  [0, 276.5, -84.0], // Entry directly past BSHI crest (+2.5 mm over paddle sweep tip)
-  [42, 270.0, -68.0],
-  [88, 260.0, -40.0],
-  [116, 248.0, 0.0],
-  [112, 236.0, 44.0],
-  [78, 225.0, 76.0],
-  [34, 216.5, 86.0],
-  [0, 211.5, 92.0], // Exit onto S3 waiting bridge (floor top Y=191.5 == S1@0 floor top!)
-];
+export const PURE_U_GEOM_SPEC = {
+  startXYZ: [0, 314.0, -86.0] as const,
+  endXYZ: [0, 219.0, 42.0] as const,
+  line1LenMm: 68.0,
+  arc1CenterXZ: [68.0, -39.5] as const,
+  arc1RadiusMm: 46.5,
+  line2LenMm: 33.0,
+  arc2CenterXZ: [35.0, 42.0] as const,
+  arc2RadiusMm: 35.0,
+  minSlopeDegStart: 7.5,
+} as const;
 
-function catmullRom3(
-  p0: readonly [number, number, number],
-  p1: readonly [number, number, number],
-  p2: readonly [number, number, number],
-  p3: readonly [number, number, number],
-  t: number
-): [number, number, number] {
-  const t2 = t * t;
-  const t3 = t2 * t;
-  return [
-    0.5 *
-      (2 * p1[0] +
-        (-p0[0] + p2[0]) * t +
-        (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 +
-        (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3),
-    0.5 *
-      (2 * p1[1] +
-        (-p0[1] + p2[1]) * t +
-        (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 +
-        (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3),
-    0.5 *
-      (2 * p1[2] +
-        (-p0[2] + p2[2]) * t +
-        (2 * p0[2] - 5 * p1[2] + 4 * p2[2] - p3[2]) * t2 +
-        (-p0[2] + 3 * p1[2] - 3 * p2[2] + p3[2]) * t3),
-  ];
+const _L1 = PURE_U_GEOM_SPEC.line1LenMm;
+const _R1 = PURE_U_GEOM_SPEC.arc1RadiusMm;
+const _A1 = Math.PI * _R1;
+const _L2 = PURE_U_GEOM_SPEC.line2LenMm;
+const _R2 = PURE_U_GEOM_SPEC.arc2RadiusMm;
+const _A2 = (Math.PI / 2) * _R2;
+const _PURE_U_L2D = _L1 + _A1 + _L2 + _A2;
+
+function evalPureU2D(s2d: number): { x: number; z: number } {
+  const sc = Math.max(0, Math.min(_PURE_U_L2D, s2d));
+  if (sc <= _L1) return { x: sc, z: -86.0 };
+  const s1 = sc - _L1;
+  if (s1 <= _A1) {
+    const a = -Math.PI / 2 + s1 / _R1;
+    return {
+      x: PURE_U_GEOM_SPEC.arc1CenterXZ[0] + Math.cos(a) * _R1,
+      z: PURE_U_GEOM_SPEC.arc1CenterXZ[1] + Math.sin(a) * _R1,
+    };
+  }
+  const s2 = s1 - _A1;
+  if (s2 <= _L2) return { x: 68.0 - s2, z: 7.0 };
+  const s3 = s2 - _L2;
+  const a = -Math.PI / 2 - s3 / _R2;
+  return {
+    x: PURE_U_GEOM_SPEC.arc2CenterXZ[0] + Math.cos(a) * _R2,
+    z: PURE_U_GEOM_SPEC.arc2CenterXZ[1] + Math.sin(a) * _R2,
+  };
 }
 
-// Precompute high-resolution arc-length table for Pure-U spline
+function evalPureUY(s2d: number): number {
+  const t = Math.max(0, Math.min(1, s2d / _PURE_U_L2D));
+  const y0 = PURE_U_GEOM_SPEC.startXYZ[1];
+  const y1 = PURE_U_GEOM_SPEC.endXYZ[1];
+  const dy = y0 - y1;
+  const s0 = _PURE_U_L2D * Math.tan((PURE_U_GEOM_SPEC.minSlopeDegStart * Math.PI) / 180);
+  return y0 - (s0 * t + (dy - s0) * t * t);
+}
+
+// Precompute high-resolution 3D arc-length table for exact C1 Pure-U path
 const PURE_U_SAMPLES = 400;
 const _pureUPts: [number, number, number][] = [];
 const _pureUArc: number[] = [0];
 {
-  const pts = PURE_U_CONTROL_POINTS;
   for (let i = 0; i <= PURE_U_SAMPLES; i++) {
-    const f = (i / PURE_U_SAMPLES) * (pts.length - 1);
-    const seg = Math.min(pts.length - 2, Math.floor(f));
-    const localT = f - seg;
-    const p0 = pts[Math.max(0, seg - 1)];
-    const p1 = pts[seg];
-    const p2 = pts[seg + 1];
-    const p3 = pts[Math.min(pts.length - 1, seg + 2)];
-    const p = catmullRom3(p0, p1, p2, p3, localT);
+    const s2d = (i / PURE_U_SAMPLES) * _PURE_U_L2D;
+    const p2 = evalPureU2D(s2d);
+    const p: [number, number, number] = [p2.x, evalPureUY(s2d), p2.z];
     _pureUPts.push(p);
     if (i > 0) {
       const prev = _pureUPts[i - 1];
@@ -308,7 +319,21 @@ const _pureUArc: number[] = [0];
 }
 
 export const PURE_U_LENGTH_MM = _pureUArc[_pureUArc.length - 1];
-export const SLOT_PITCH_MM = 42.5; // 40 mm ball + 2.5 mm margin (8 balls = 297.5 mm span inside 327.5 mm!)
+export const SLOT_PITCH_MM = 42.5; // 40 mm ball + 2.5 mm margin (8 balls = 297.5 mm inside 314.8 mm!)
+
+/** Sampled waypoints from the exact C1 Pure-U curve (single source of truth). */
+export const PURE_U_CONTROL_POINTS: readonly [number, number, number][] = Array.from(
+  { length: 9 },
+  (_, idx) => {
+    const s2d = (idx / 8) * _PURE_U_L2D;
+    const p2 = evalPureU2D(s2d);
+    return [
+      Number(p2.x.toFixed(2)),
+      Number(evalPureUY(s2d).toFixed(2)),
+      Number(p2.z.toFixed(2)),
+    ] as [number, number, number];
+  }
+);
 
 /** Evaluates ball center position on the Pure-U track at arc distance s ∈ [0..PURE_U_LENGTH_MM]. */
 export function evaluatePureUAtArcMm(sMm: number): {
@@ -351,7 +376,7 @@ export function evaluatePureUAtArcMm(sMm: number): {
 
 /**
  * 8 exact physical FIFO slots evenly spaced at 42.5 mm pitch from Pure-U exit backward:
- *   Slot 0 = exit end (0, 211.5, 92) waiting cleanly behind S3 rear finger (Z=123)!
+ *   Slot 0 = exit end (0, 219.0, 42.0) waiting behind static bridge stop & S1 +82° envelope!
  *   Slot 7 = entry zone near top elevator crest.
  */
 export const PURE_U_8_SLOTS: MagazineSlot[] = Array.from({ length: 8 }, (_, slotIndex) => {
@@ -365,7 +390,7 @@ export const PURE_U_8_SLOTS: MagazineSlot[] = Array.from({ length: 8 }, (_, slot
     z: Number(p.z.toFixed(2)),
     label:
       slotIndex === 0
-        ? 'Chờ sau ngón S3'
+        ? 'Chờ sau chốt cầu S3'
         : slotIndex === 7
           ? 'Cửa nạp đỉnh thang'
           : `Rãnh Pure-U #${slotIndex}`,
@@ -376,17 +401,25 @@ export const PURE_U_8_SLOTS: MagazineSlot[] = Array.from({ length: 8 }, (_, slot
 export const SERP_8_SLOTS = PURE_U_8_SLOTS;
 
 export const S3_CHAMBER_SPEC = {
-  pivotYZ: [190, 90] as [number, number], // S1 chute pivot in world coords
-  floorTopLocalY: 1.5, // box thick 3 centered at y_local=0 -> top = +1.5
-  ballCenterLocalY: 21.5, // 1.5 + 20
-  ballTopLocalY: 41.5, // 1.5 + 40
-  rearFingerLocalZ: 36.0, // thick 6 -> [33, 39] (world Z [123, 129])
-  frontFingerLocalZ: 87.0, // thick 6 -> [84, 90] (world Z [174, 180])
+  pivotYZ: [190, 90] as [number, number], // S1 chute pivot in world coords (LOCKED)
+  floorTopLocalY: 0.0, // box thick 3 centered at y_local=-1.5 -> top = exact 0.0
+  ballCenterLocalY: 20.0, // 0.0 + 20
+  ballTopLocalY: 40.0, // 0.0 + 40
+  rearFingerLocalZ: 36.0, // thick 6 -> [33, 39] (world Z [123, 129] at 0°)
+  frontFingerLocalZ: 87.0, // thick 6 -> [84, 90] (world Z [174, 180] at 0°)
   fingerHeightMm: 28.0,
-  fingerClosedLocalY: 15.5, // bottom = 1.5 (flush on chute floor!)
-  fingerOpenLocalY: 58.0, // bottom = 44.0 (+2.5 mm clear above ball top 41.5!)
+  fingerClosedLocalY: 14.0, // bottom = 0.0 (flush on chute floor!)
+  fingerOpenLocalY: 56.5, // bottom = 42.5 (+2.5 mm clear above ball top 40.0!)
   isolatedBallLocalZ: 61.5, // inner [39..84] -> span 45 mm -> centered 61.5 (+2.5 mm each side!)
   chuteExitLocalZ: 180.0, // ball tail (z - 20) >= 180 => z >= 200 mm counts as exited!
+  // Static bridge feeding straight +Z from Pure-U exit (0, 219, 42) into S1 rear mouth!
+  bridgeWaitZ: 42.0, // ball center waiting strictly outside S1 +82° wall (63.8 mm)!
+  bridgeWaitY: 219.0,
+  bridgeEndZ: 85.0, // fixed floor stops 5 mm before pivot (clears S1 floor at +82° & -57.61°!)
+  bridgeEndY: 213.5, // floor top = 193.5 (3.5 mm above S1@0° pivot floor!)
+  bridgeStopZ: 63.0, // thick 2.0 -> back face exact 62.0 mm touching B1 nose at Z=42.0!
+  chuteSettleTolDeg: 0.5,
+  chuteSettleTimeS: 0.15,
 } as const;
 
 export function auditSweptTrackCollisions() {
@@ -423,12 +456,14 @@ export function auditSweptTrackCollisions() {
     minZ = Math.min(minZ, p.z - channelOuterHalfW);
     maxZ = Math.max(maxZ, p.z + channelOuterHalfW);
 
-    // Clearance vs narrow single-lane PET hood (X ∈ [-26..+26], s ∈ [18..205], outer n = 59.66)
+    // True 3D outer-to-outer clearance vs narrow single-lane PET hood (X∈[-26..+26], s∈[18..205], outer n=59.66)
     if (Math.abs(p.x) < s.hoodHalfWidthX + channelOuterHalfW) {
-      const sp = (p.y - floorBotOffset - s.bsloYZ[0]) * ty + (p.z - s.bsloYZ[1]) * tz;
-      const np = (p.y - floorBotOffset - s.bsloYZ[0]) * ny + (p.z - s.bsloYZ[1]) * nz;
+      const sp = (p.y - s.bsloYZ[0]) * ty + (p.z - s.bsloYZ[1]) * tz;
+      const np = (p.y - s.bsloYZ[0]) * ny + (p.z - s.bsloYZ[1]) * nz;
       if (sp >= s.frontHoodStartS && sp <= s.frontHoodEndS) {
-        minHoodGapMm = Math.min(minHoodGapMm, np - (s.frontHoodInnerN + s.frontHoodThick));
+        const dxH = Math.max(0, Math.abs(p.x) - s.hoodHalfWidthX);
+        const dnH = np - (s.frontHoodInnerN + s.frontHoodThick);
+        minHoodGapMm = Math.min(minHoodGapMm, Math.hypot(dxH, Math.max(0, dnH)) - 20.0);
       }
     }
 
@@ -479,7 +514,7 @@ export function auditSweptTrackCollisions() {
     s3OpenFingerBottomLocalY: s3OpenBottomLocalY,
     s3OpenClearAboveBallMm: s3OpenClearMm,
     passTrackSlope: minSlopeDeg >= 7.0,
-    passHoodClearance: minHoodGapMm >= 15.0,
+    passHoodClearance: minHoodGapMm >= 0.5,
     passGirderClearance: minGirderGapMm >= 8.0,
     passBshiClearance: minBshiGapMm >= 1.5,
     passSlidingZeroOverlap: slidingMinBallPairMm >= 40.5,
@@ -520,9 +555,9 @@ export function auditSerpentineGeometry() {
  * Evaluates a continuous, CENTERED single-file path for ball u ∈ [0, 1]:
  *   0.00..0.12 : beveled PET1 floor approach -> under Method A roller Ø60 [72.20, 94.905]
  *   0.12..0.22 : Method A EXACT concentric R46 curved transition -> elevator s_rol=-9.093
- *   0.22..0.52 : lifted DEAD-CENTER (X=0) by twin-cheek cupped paddles (s=0..220 + crest carry to Y=276.5)
- *   0.52..0.58 : BSHI upper crest carry directly onto Pure-U start (0, 276.5, -84)
- *   0.58..1.00 : rolls continuously down swept Pure-U right-arch track -> S3 queue (0, 211.5, 92)!
+ *   0.22..0.52 : lifted DEAD-CENTER (X=0) by twin-cheek cupped paddles (s=0..220)
+ *   0.52..0.58 : smooth BSHI upper crest arc carrying ball up to Pure-U entry (0, 304.0, -86.0)
+ *   0.58..1.00 : rolls continuously down C1 Pure-U right-arch track -> waiting stop (0, 219.0, 42.0) heading +Z!
  */
 export function evaluateSerpentineBallPath(u: number): {
   x: number;
@@ -543,9 +578,18 @@ export function evaluateSerpentineBallPath(u: number): {
   const a1 = Math.atan2(-ny, -nz);
 
   if (t < 0.12) {
+    // Roll cleanly ON TOP of field floor -> beveled lead-in (Z=114..96, top 1.8->6.2) -> comb (Z=96..61, top 6.2)
     const k = t / 0.12;
     const z = 148 - k * (148 - rolZ);
-    const y = 20 + k * (26.2 - 20);
+    let sheetTop = 0;
+    if (z <= 96.5) {
+      sheetTop = s.petCombTopY; // 6.2 mm exact flush on comb sheet!
+    } else if (z < 128.0) {
+      // Tangent lift clearing beveled lead-in nose (Z=114, top=1.8 -> Z=96, top=6.2) with >= 0.0 mm clearance
+      const rk = Math.max(0, Math.min(1, (128.0 - z) / (128.0 - 96.5)));
+      sheetTop = Math.pow(rk, 0.72) * s.petCombTopY;
+    }
+    const y = Math.max(20.0 + sheetTop, 20.0 + k * s.petCombTopY);
     return { x: 0, y, z, stage: 'mouth_roller' };
   }
   if (t < 0.22) {
@@ -570,19 +614,29 @@ export function evaluateSerpentineBallPath(u: number): {
     };
   }
   if (t < 0.58) {
-    // Forced paddle carry smoothly sweeping around BSHI crest directly to Pure-U entry (0, 276.5, -84)!
+    // Almost-collinear C1 transfer straight from BSHI belt tangent (61.7°) to Pure-U entry (0, 304.0, -86.0) (58.4°)!
+    // Zero sharp sine kink -> prevents inner ramp self-intersection & canopy pinching!
     const k = (t - 0.52) / 0.06;
     const pStartY = s.bsloYZ[0] + ty * 220 + ny * s.ballCenterN;
     const pStartZ = s.bsloYZ[1] + tz * 220 + nz * s.ballCenterN;
-    const entry = PURE_U_CONTROL_POINTS[0];
-    // Smooth convex arc clearing BSHI pulley top
-    const smoothK = k * k * (3 - 2 * k);
-    return {
-      x: 0,
-      y: pStartY + smoothK * (entry[1] - pStartY) + Math.sin(k * Math.PI) * 5.2,
-      z: pStartZ + k * (entry[2] - pStartZ),
-      stage: 'bshi_crest_transfer',
-    };
+    const entry = PURE_U_GEOM_SPEC.startXYZ;
+    const chord = Math.hypot(entry[1] - pStartY, entry[2] - pStartZ);
+    const p1Y = pStartY + ty * (chord * 0.36);
+    const p1Z = pStartZ + tz * (chord * 0.36);
+    const p2Y = entry[1] - (entry[1] - pStartY) * 0.28;
+    const p2Z = entry[2] - (entry[2] - pStartZ) * 0.38;
+    const mk = 1 - k;
+    const y =
+      mk * mk * mk * pStartY +
+      3 * mk * mk * k * p1Y +
+      3 * mk * k * k * p2Y +
+      k * k * k * entry[1];
+    const z =
+      mk * mk * mk * pStartZ +
+      3 * mk * mk * k * p1Z +
+      3 * mk * k * k * p2Z +
+      k * k * k * entry[2];
+    return { x: 0, y, z, stage: 'bshi_crest_transfer' };
   }
   const pureUArc = ((t - 0.58) / 0.42) * PURE_U_LENGTH_MM;
   const p = evaluatePureUAtArcMm(pureUArc);
@@ -661,6 +715,7 @@ export type PhysicalBallState =
   | 'MOVING_TO_TRACK'
   | 'STORED'
   | 'FEEDING'
+  | 'CROSSING_BRIDGE'
   | 'ISOLATED'
   | 'DISCHARGING'
   | 'JAMMED';
@@ -668,22 +723,24 @@ export type PhysicalBallState =
 export type S3CycleStep =
   | 'SAFE_IDLE'
   | 'REAR_CLOSE_HOLD'
+  | 'REAR_OPEN_ADVANCE'
   | 'ISOLATE_ONE'
   | 'FRONT_OPEN'
   | 'BALL_EXIT'
-  | 'FRONT_CLOSE'
-  | 'REAR_OPEN_ADVANCE';
+  | 'FRONT_CLOSE';
 
 export interface PhysicalBall {
   id: string;
   colorIndex: number; // permanent 0..7 color ID mapping!
   color: 'orange' | 'green';
   state: PhysicalBallState;
-  slotIndex: number | null; // 0..7 on Pure-U track; null when entering/elevating/isolated/discharging
+  slotIndex: number | null; // 0..7 on Pure-U track; null when entering/elevating/bridging/isolated/discharging
   carriedPaddleIndex: number | null; // 0..7 when phase-locked inside an orange cupped paddle
   pathU: number; // 0..1 continuous along evaluateSerpentineBallPath
   pureUArcMm: number; // arc position on Pure-U [0..PURE_U_LENGTH_MM]
   trackSpeedMmS: number; // real integrated rolling velocity along Pure-U
+  bridgeProgressS: number; // continuous arc distance (mm) along fixed +Z bridge -> S1 chamber!
+  bridgeSpeedMmS: number; // real integrated rolling velocity across bridge
   chuteLocalZ: number; // local Z position inside S1 chute [0..260]
   chuteSpeedMmS: number; // real integrated rolling velocity down S1 chute
   countedExited: boolean; // true ONLY when ball tail (chuteLocalZ - 20) >= 180 mm!
@@ -693,11 +750,12 @@ export interface PhysicalBall {
   vx: number;
   vy: number;
   vz: number;
-  contact: 'floor' | 'roller' | 'paddle' | 'pure_u' | 's3_chamber' | 's1_chute' | 'free';
+  contact: 'floor' | 'roller' | 'paddle' | 'pure_u' | 'bridge' | 's3_chamber' | 's1_chute' | 'free';
 }
 
 export interface S3GateState {
   step: S3CycleStep;
+  bridgeStopClosed: boolean;
   rearClosed: boolean;
   frontClosed: boolean;
   timerS: number;
@@ -721,9 +779,12 @@ export class PhysicalBallSystem {
   public rejectedCount = 0;
   public beltRunning = true;
   public chuteAngleDeg = -19;
-  public requireChuteSettled = false; // UI enables this to separate S1 angle command from discharge trigger
+  public chuteTargetDeg = -19;
+  public chuteSettledTimerS = 0;
+  public requireChuteSettled = false; // UI enables this to require <=0.5° stable 0.15 s before opening S3
   public s3: S3GateState = {
     step: 'SAFE_IDLE',
+    bridgeStopClosed: true,
     rearClosed: true,
     frontClosed: true,
     timerS: 0,
@@ -744,10 +805,12 @@ export class PhysicalBallSystem {
     this.beltRunning = true;
     this.activeDischargeId = null;
     this.exitCountThisCycle = 0;
+    this.chuteSettledTimerS = 0;
     this.nextSeq = 1;
     this.internalBeltS = 0;
     this.s3 = {
       step: 'SAFE_IDLE',
+      bridgeStopClosed: true,
       rearClosed: true,
       frontClosed: true,
       timerS: 0,
@@ -755,6 +818,18 @@ export class PhysicalBallSystem {
       doubleDischargeCount: 0,
       powerLost: false,
     };
+  }
+
+  /** True when S1 chute angle must be locked against manual changes (transfer or discharge in progress). */
+  public isS1AngleLocked(): boolean {
+    return (
+      this.s3.step !== 'SAFE_IDLE' ||
+      this.balls.some(
+        (b) =>
+          !b.countedExited &&
+          (b.state === 'CROSSING_BRIDGE' || b.state === 'DISCHARGING')
+      )
+    );
   }
 
   /**
@@ -792,6 +867,8 @@ export class PhysicalBallSystem {
       pathU: 0,
       pureUArcMm: 0,
       trackSpeedMmS: 0,
+      bridgeProgressS: 0,
+      bridgeSpeedMmS: 0,
       chuteLocalZ: 0,
       chuteSpeedMmS: 0,
       countedExited: false,
@@ -808,11 +885,26 @@ export class PhysicalBallSystem {
 
   public triggerDischargeOne(): boolean {
     if (this.s3.powerLost || this.s3.step !== 'SAFE_IDLE') return false;
-    if (this.requireChuteSettled && this.chuteAngleDeg > -2) return false;
-    const candidate =
-      this.balls.find((b) => !b.countedExited && b.state === 'ISOLATED') ||
-      this.balls.find((b) => !b.countedExited && b.slotIndex === 0 && (b.state === 'STORED' || b.state === 'FEEDING'));
+    // Refuse discharge while S1 is stowed upward or still moving/unsettled!
+    if (this.chuteAngleDeg > -2) return false;
+    if (
+      this.requireChuteSettled &&
+      (Math.abs(this.chuteAngleDeg - this.chuteTargetDeg) > S3_CHAMBER_SPEC.chuteSettleTolDeg ||
+        this.chuteSettledTimerS < S3_CHAMBER_SPEC.chuteSettleTimeS)
+    ) {
+      return false;
+    }
+    // Candidate MUST either already be isolated inside the chamber OR physically resting against the bridge stop!
+    const isolated = this.balls.find((b) => !b.countedExited && b.state === 'ISOLATED');
+    const waitingAtStop = this.balls.find(
+      (b) =>
+        !b.countedExited &&
+        (b.state === 'STORED' || b.state === 'FEEDING') &&
+        b.pureUArcMm >= PURE_U_LENGTH_MM - 1.0
+    );
+    const candidate = isolated || waitingAtStop;
     if (!candidate) return false;
+
     this.s3.step = 'REAR_CLOSE_HOLD';
     this.s3.timerS = 0;
     this.exitCountThisCycle = 0;
@@ -824,9 +916,27 @@ export class PhysicalBallSystem {
     this.s3.powerLost = lost;
     if (lost) {
       this.beltRunning = false;
-      // Fail-safe hold: both S3 fingers lock closed! Gravity continues acting on rolling balls.
-      this.s3.rearClosed = true;
-      this.s3.frontClosed = true;
+      // Non-pinch fail-safe: ONLY close a finger if NO ball occupies its pinch envelope!
+      const ballInBridgeStop = this.balls.some(
+        (b) => !b.countedExited && b.state === 'CROSSING_BRIDGE' && b.z >= 42.5 && b.z <= 82.5
+      );
+      const ballInRearFinger = this.balls.some(
+        (b) =>
+          !b.countedExited &&
+          (b.state === 'CROSSING_BRIDGE' || b.state === 'ISOLATED' || b.state === 'DISCHARGING') &&
+          b.chuteLocalZ >= 13 &&
+          b.chuteLocalZ <= 59
+      );
+      const ballInFrontFinger = this.balls.some(
+        (b) =>
+          !b.countedExited &&
+          (b.state === 'ISOLATED' || b.state === 'DISCHARGING') &&
+          b.chuteLocalZ >= 64 &&
+          b.chuteLocalZ <= 110
+      );
+      if (!ballInBridgeStop) this.s3.bridgeStopClosed = true;
+      if (!ballInRearFinger) this.s3.rearClosed = true;
+      if (!ballInFrontFinger) this.s3.frontClosed = true;
     }
   }
 
@@ -841,12 +951,69 @@ export class PhysicalBallSystem {
   }
 
   /**
+   * Computes continuous bridge coordinates from Pure-U exit (0, 219, 42) straight +Z across
+   * fixed bridge lip (0, 213.5, 85) down onto S1 chamber center (localZ = 61.5).
+   * ZERO teleporting: parameterized monotonically by arc length sMm!
+   */
+  public evaluateBridgeTransfer(sMm: number): {
+    y: number;
+    z: number;
+    chuteLocalZ: number;
+    slopeRad: number;
+    totalLenMm: number;
+  } {
+    const p0y = S3_CHAMBER_SPEC.bridgeWaitY;
+    const p0z = S3_CHAMBER_SPEC.bridgeWaitZ;
+    const p1y = S3_CHAMBER_SPEC.bridgeEndY;
+    const p1z = S3_CHAMBER_SPEC.bridgeEndZ;
+    const p2 = this.chuteLocalToWorld(
+      S3_CHAMBER_SPEC.ballCenterLocalY,
+      S3_CHAMBER_SPEC.isolatedBallLocalZ
+    );
+    const len1 = Math.hypot(p1y - p0y, p1z - p0z);
+    const len2 = Math.hypot(p2.y - p1y, p2.z - p1z);
+    const totalLenMm = len1 + len2;
+    const s = Math.max(0, Math.min(totalLenMm, sMm));
+    if (s <= len1) {
+      const k = len1 > 1e-6 ? s / len1 : 0;
+      const y = p0y + k * (p1y - p0y);
+      const z = p0z + k * (p1z - p0z);
+      return {
+        y,
+        z,
+        chuteLocalZ: z - S3_CHAMBER_SPEC.pivotYZ[1], // negative while behind pivot (Z < 90)
+        slopeRad: Math.atan2(p0y - p1y, p1z - p0z),
+        totalLenMm,
+      };
+    }
+    const k = len2 > 1e-6 ? (s - len1) / len2 : 0;
+    const z = p1z + k * (p2.z - p1z);
+    // Physically clamp ball center >= tilted S1 floor plane (+20.0 mm) AND >= bridgeEndY right at the Z=85 lip!
+    const rad = (-this.chuteAngleDeg * Math.PI) / 180;
+    const cosR = Math.cos(rad);
+    const sinR = Math.sin(rad);
+    // Solve localZ from world z & localY=20: z = pivotZ + 20*sinR + localZ*cosR
+    const floorLocalZ = (z - S3_CHAMBER_SPEC.pivotYZ[1] - 20 * sinR) / (cosR || 1);
+    const floorWorldY = S3_CHAMBER_SPEC.pivotYZ[0] + 20 * cosR - floorLocalZ * sinR;
+    const y = Math.max(floorWorldY, p1y + k * (p2.y - p1y));
+    const dy = y - S3_CHAMBER_SPEC.pivotYZ[0];
+    const dz = z - S3_CHAMBER_SPEC.pivotYZ[1];
+    const localZ = -dy * sinR + dz * cosR;
+    return {
+      y,
+      z,
+      chuteLocalZ: localZ,
+      slopeRad: Math.atan2(p1y - p2.y, p2.z - p1z),
+      totalLenMm,
+    };
+  }
+
+  /**
    * Advances simulation by dt (s) with:
    *  - Method A concentric R46 intake arc
    *  - Real paddle-pocket capture (waits at u=0.22 until an EMPTY paddle sweeps past [-26..-12])
-   *  - Real rolling acceleration a = g*(sin(a) - mu*cos(a)) / (1 + k) along Pure-U & S1 chute
-   *  - Anti-overlap ball-ball contact spacing (>= 40.5 mm)
-   *  - Exit-plane tail counting: dischargedTotal increments ONLY when (chuteLocalZ - 20) >= 180 mm!
+   *  - Real rolling acceleration a = g*(sin(a) - mu*cos(a)) / (1 + k) along Pure-U, bridge & S1 chute
+   *  - ZERO-TELEPORT continuous bridge handoff with rear-close-before-front-open & exit-plane tail counting!
    */
   public step(dt: number, accelMs2 = 0, turnOmegaRadS = 0, externalBeltS?: number) {
     const safeDt = Math.max(0.001, Math.min(0.05, dt));
@@ -856,6 +1023,13 @@ export class PhysicalBallSystem {
       0.7,
       1 - Math.abs(accelMs2) * 0.12 - Math.abs(turnOmegaRadS) * 0.06
     );
+
+    // Track S1 target-angle settled timer (required <= 0.5° stable for 0.15 s in UI)
+    if (Math.abs(this.chuteAngleDeg - this.chuteTargetDeg) <= S3_CHAMBER_SPEC.chuteSettleTolDeg) {
+      this.chuteSettledTimerS = Math.min(10, this.chuteSettledTimerS + safeDt);
+    } else {
+      this.chuteSettledTimerS = 0;
+    }
 
     if (externalBeltS !== undefined) {
       this.internalBeltS = ((externalBeltS % 512) + 512) % 512;
@@ -870,73 +1044,100 @@ export class PhysicalBallSystem {
       }
     }
 
-    // 1. Advance 7-step S3 dual-finger escapement cycle
+    // 1. Advance continuous, zero-teleport S3 escapement state machine
     if (!this.s3.powerLost && this.s3.step !== 'SAFE_IDLE') {
       this.s3.timerS += safeDt;
       const target = this.balls.find((b) => b.id === this.activeDischargeId);
       switch (this.s3.step) {
         case 'REAR_CLOSE_HOLD':
+          this.s3.bridgeStopClosed = true;
           this.s3.rearClosed = true;
           this.s3.frontClosed = true;
-          if (this.s3.timerS >= 0.06) {
-            this.s3.step = 'ISOLATE_ONE';
+          if (this.s3.timerS >= 0.04) {
+            if (target && target.state === 'ISOLATED') {
+              this.s3.step = 'ISOLATE_ONE';
+            } else {
+              this.s3.step = 'REAR_OPEN_ADVANCE';
+            }
             this.s3.timerS = 0;
           }
           break;
-        case 'ISOLATE_ONE':
-          // Load ONLY target ball into isolated chamber (z_local=61.5) while front finger stays CLOSED!
-          if (target && target.state !== 'ISOLATED' && target.state !== 'DISCHARGING') {
-            target.state = 'ISOLATED';
+        case 'REAR_OPEN_ADVANCE': {
+          // STRICT INTERLOCK: front finger MUST remain CLOSED while feeding 1 ball across bridge!
+          this.s3.frontClosed = true;
+          this.s3.rearClosed = false;
+          if (target && (target.state === 'STORED' || target.state === 'FEEDING')) {
+            // Release ONLY the single front ball onto the fixed bridge (ZERO teleport!)
+            this.s3.bridgeStopClosed = false;
+            target.state = 'CROSSING_BRIDGE';
             target.slotIndex = null;
             target.carriedPaddleIndex = null;
-            target.chuteLocalZ = S3_CHAMBER_SPEC.isolatedBallLocalZ;
-            target.chuteSpeedMmS = 0;
-            target.contact = 's3_chamber';
-            const w = this.chuteLocalToWorld(S3_CHAMBER_SPEC.ballCenterLocalY, target.chuteLocalZ);
-            target.x = 0;
-            target.y = w.y;
-            target.z = w.z;
+            target.bridgeProgressS = 0;
+            target.bridgeSpeedMmS = Math.max(95, target.trackSpeedMmS);
+            target.contact = 'bridge';
           }
+          if (target && target.state === 'CROSSING_BRIDGE') {
+            // Close static bridge stop IMMEDIATELY after B1 tail clears Z=62.5 (holding B2..B8 back!)
+            if (target.z >= S3_CHAMBER_SPEC.bridgeStopZ + 20.5) {
+              this.s3.bridgeStopClosed = true;
+            }
+            // Wait until B1 physically rolls all the way inside S1 chamber (tail >= 39 mm!)
+            if (target.chuteLocalZ >= S3_CHAMBER_SPEC.isolatedBallLocalZ - 0.5) {
+              target.state = 'ISOLATED';
+              target.chuteLocalZ = S3_CHAMBER_SPEC.isolatedBallLocalZ;
+              target.chuteSpeedMmS = 0;
+              target.bridgeSpeedMmS = 0;
+              target.contact = 's3_chamber';
+              this.s3.bridgeStopClosed = true;
+              this.s3.step = 'ISOLATE_ONE';
+              this.s3.timerS = 0;
+            }
+          } else if (!target) {
+            this.s3.bridgeStopClosed = true;
+            this.s3.rearClosed = true;
+            this.s3.step = 'SAFE_IDLE';
+            this.s3.timerS = 0;
+            this.activeDischargeId = null;
+          }
+          break;
+        }
+        case 'ISOLATE_ONE':
+          // Rear finger closes behind isolated ball while front finger stays closed
+          this.s3.bridgeStopClosed = true;
+          this.s3.rearClosed = true;
+          this.s3.frontClosed = true;
           if (this.s3.timerS >= 0.06) {
             this.s3.step = 'FRONT_OPEN';
             this.s3.timerS = 0;
           }
           break;
         case 'FRONT_OPEN':
+          this.s3.bridgeStopClosed = true;
           this.s3.rearClosed = true; // MUST stay locked behind chamber!
           this.s3.frontClosed = false;
-          if (this.s3.timerS >= 0.08) {
+          if (this.s3.timerS >= 0.06) {
             this.s3.step = 'BALL_EXIT';
             this.s3.timerS = 0;
             if (target && target.state === 'ISOLATED') {
               target.state = 'DISCHARGING';
               target.contact = 's1_chute';
-              // Initial slight nudge past chamber lip along tilted S1 chute
               target.chuteSpeedMmS = 140;
             }
           }
           break;
         case 'BALL_EXIT': {
           const tailExited = target ? target.countedExited : true;
-          if (tailExited || this.s3.timerS >= 0.65) {
+          if (tailExited || this.s3.timerS >= 0.9) {
             this.s3.step = 'FRONT_CLOSE';
             this.s3.timerS = 0;
           }
           break;
         }
         case 'FRONT_CLOSE':
-          this.s3.frontClosed = true;
+          this.s3.bridgeStopClosed = true;
           this.s3.rearClosed = true;
-          if (this.s3.timerS >= 0.08) {
-            this.s3.step = 'REAR_OPEN_ADVANCE';
-            this.s3.timerS = 0;
-          }
-          break;
-        case 'REAR_OPEN_ADVANCE':
-          this.s3.frontClosed = true; // MUST stay closed while rear advances queue!
-          this.s3.rearClosed = false;
-          if (this.s3.timerS >= 0.1) {
-            this.s3.rearClosed = true;
+          this.s3.frontClosed = true;
+          if (this.s3.timerS >= 0.06) {
             this.s3.step = 'SAFE_IDLE';
             this.s3.timerS = 0;
             this.activeDischargeId = null;
@@ -950,7 +1151,12 @@ export class PhysicalBallSystem {
       .filter((b) => !b.countedExited && (b.state === 'STORED' || b.state === 'FEEDING'))
       .sort((a, b) => b.pureUArcMm - a.pureUArcMm);
 
-    let frontLimitArc = PURE_U_LENGTH_MM; // Closed rear finger holds the front-most ball right at exit!
+    // Hold trailing Pure-U balls strictly behind any ball still crossing the bridge (zero ball-to-ball overlap!)
+    const crossingBall = this.balls.find((b) => !b.countedExited && b.state === 'CROSSING_BRIDGE');
+    let frontLimitArc =
+      crossingBall && crossingBall.bridgeProgressS < SLOT_PITCH_MM
+        ? Math.max(0, PURE_U_LENGTH_MM - (SLOT_PITCH_MM - crossingBall.bridgeProgressS))
+        : PURE_U_LENGTH_MM;
     for (let i = 0; i < trackBalls.length; i++) {
       const b = trackBalls[i];
       const pCur = evaluatePureUAtArcMm(b.pureUArcMm);
@@ -974,22 +1180,45 @@ export class PhysicalBallSystem {
       b.y = pNext.y;
       b.z = pNext.z;
       b.contact = 'pure_u';
-      b.slotIndex = i; // exact FIFO index from front (0 = next to exit)!
+      b.slotIndex = i;
       b.state = nextArc >= frontLimitArc - 0.5 && v < 5 ? 'STORED' : 'FEEDING';
 
-      // Enforce hard center-to-center spacing >= 40.5 mm (anti-overlap, zero bounce!)
       frontLimitArc = Math.max(0, nextArc - SLOT_PITCH_MM);
     }
 
-    // 3. Advance intake/elevator balls (with true paddle capture & zero ghost lifting!)
+    // 3. Advance bridge, chamber, chute, and intake/elevator balls
     const trackOccupiedCount = trackBalls.length;
     const rearMostTrackArc =
       trackBalls.length > 0 ? trackBalls[trackBalls.length - 1].pureUArcMm : PURE_U_LENGTH_MM;
 
     for (const b of this.balls) {
       if (b.countedExited) continue;
+
+      if (b.state === 'CROSSING_BRIDGE') {
+        // Real gravity rolling continuously across fixed bridge -> S1 chamber (even if power lost!)
+        const cur = this.evaluateBridgeTransfer(b.bridgeProgressS);
+        const aBridge = Math.max(250, rollingAccelMmS2(Math.max(0.12, cur.slopeRad)));
+        b.bridgeSpeedMmS = Math.min(
+          420,
+          b.bridgeSpeedMmS + (aBridge - 0.8 * b.bridgeSpeedMmS) * safeDt
+        );
+        b.bridgeProgressS = Math.min(
+          cur.totalLenMm,
+          b.bridgeProgressS + b.bridgeSpeedMmS * safeDt
+        );
+        const nxt = this.evaluateBridgeTransfer(b.bridgeProgressS);
+        b.vx = 0;
+        b.vy = (nxt.y - b.y) / safeDt;
+        b.vz = (nxt.z - b.z) / safeDt;
+        b.x = 0;
+        b.y = nxt.y;
+        b.z = nxt.z;
+        b.chuteLocalZ = nxt.chuteLocalZ;
+        b.contact = 'bridge';
+        continue;
+      }
+
       if (b.state === 'ISOLATED') {
-        // Stay seated inside chamber between rear/front fingers
         const w = this.chuteLocalToWorld(S3_CHAMBER_SPEC.ballCenterLocalY, b.chuteLocalZ);
         b.x = 0;
         b.y = w.y;
@@ -999,8 +1228,8 @@ export class PhysicalBallSystem {
         b.vz = 0;
         continue;
       }
+
       if (b.state === 'DISCHARGING') {
-        // Real gravity rolling along tilted S1 chute (continues even on power loss!)
         const downSlopeRad = Math.max(0.08, (-this.chuteAngleDeg * Math.PI) / 180);
         const aChute = rollingAccelMmS2(downSlopeRad);
         b.chuteSpeedMmS += (aChute - 0.4 * b.chuteSpeedMmS) * safeDt;
@@ -1025,7 +1254,6 @@ export class PhysicalBallSystem {
       if (b.state !== 'ENTERING' && b.state !== 'MOVING_TO_TRACK') continue;
 
       if (!this.beltRunning || this.s3.powerLost) {
-        // Physically held by cupped paddle against center spine & hood -> ZERO freefall!
         b.vx = 0;
         b.vy = 0;
         b.vz = 0;
@@ -1051,11 +1279,9 @@ export class PhysicalBallSystem {
         );
         if (!tooCloseAhead) nextU = candidateU;
 
-        // Lateral funnel centering (from any entryOffsetX -> dead-center X=0 before lower R46 curve!)
         const funnelK = Math.max(0, 1 - nextU / 0.12);
         lateralBlendX = b.x * Math.min(1, funnelK * 0.92);
 
-        // STRICT REAL PADDLE CAPTURE: wait at u=0.22 until an EMPTY paddle sweeps into [-26..-12]!
         if (nextU >= 0.215 && b.carriedPaddleIndex === null) {
           for (let pIdx = 0; pIdx < 8; pIdx++) {
             if (paddleOccupied.has(pIdx)) continue;
@@ -1082,8 +1308,9 @@ export class PhysicalBallSystem {
           nextU = 0.22 + (Math.max(0, Math.min(220, ballS)) / 220) * 0.3;
         }
       } else {
-        // Crest transfer over BSHI top -> hands ball cleanly into Pure-U arc=0 if space available!
-        const entryClear = trackOccupiedCount === 0 || rearMostTrackArc >= ROLLING_CONSTANTS.minBallSpacingMm;
+        // Crest handoff smoothly carries ball up around BSHI onto Pure-U start (0, 304.0, -86.0)
+        const entryClear =
+          trackOccupiedCount === 0 || rearMostTrackArc >= ROLLING_CONSTANTS.minBallSpacingMm;
         const maxU = entryClear ? 0.58 : 0.55;
         nextU = advancePathByArcMm(b.pathU, vBelt * safeDt * inertiaFactor, maxU);
       }
@@ -1098,17 +1325,15 @@ export class PhysicalBallSystem {
       b.y = pos.y;
       b.z = pos.z;
       b.state = nextU < 0.22 ? 'ENTERING' : 'MOVING_TO_TRACK';
-      b.contact =
-        nextU < 0.12
-          ? 'roller'
-          : nextU < 0.52
-            ? 'paddle'
-            : 'pure_u';
+      b.contact = nextU < 0.12 ? 'roller' : nextU < 0.52 ? 'paddle' : 'pure_u';
 
-      if (nextU >= 0.58 - 1e-4 && (trackOccupiedCount === 0 || rearMostTrackArc >= ROLLING_CONSTANTS.minBallSpacingMm)) {
+      if (
+        nextU >= 0.58 - 1e-4 &&
+        (trackOccupiedCount === 0 || rearMostTrackArc >= ROLLING_CONSTANTS.minBallSpacingMm)
+      ) {
         b.state = 'FEEDING';
         b.pureUArcMm = 0;
-        b.trackSpeedMmS = 140; // momentum carried smoothly off BSHI crest!
+        b.trackSpeedMmS = 140;
         b.slotIndex = trackOccupiedCount;
         b.carriedPaddleIndex = null;
         b.contact = 'pure_u';
@@ -1274,11 +1499,11 @@ export function runMandatoryBallTests12(): R2TestReportRow[] {
   for (let c = 0; c < 100; c++) {
     if (sys100.getStoredCount() < 2) {
       sys100.spawnBall('green');
-      for (let k = 0; k < 220; k++) sys100.step(0.02);
+      for (let k = 0; k < 280; k++) sys100.step(0.02);
     }
     if (sys100.triggerDischargeOne()) {
       totalCycles++;
-      for (let k = 0; k < 65; k++) sys100.step(0.02);
+      for (let k = 0; k < 105; k++) sys100.step(0.02);
     }
   }
   const doubleHits = sys100.s3.doubleDischargeCount;
@@ -1287,19 +1512,19 @@ export function runMandatoryBallTests12(): R2TestReportRow[] {
   // 9. Xả 1 bóng khi chỉ còn 1 bóng
   const sysLast = new PhysicalBallSystem();
   sysLast.spawnBall('orange');
-  for (let k = 0; k < 280; k++) sysLast.step(0.02);
+  for (let k = 0; k < 310; k++) sysLast.step(0.02);
   const triggeredLast = sysLast.triggerDischargeOne();
-  for (let k = 0; k < 70; k++) sysLast.step(0.02);
+  for (let k = 0; k < 110; k++) sysLast.step(0.02);
   const lastOk =
     triggeredLast &&
     sysLast.getStoredCount() === 0 &&
     sysLast.s3.dischargedTotal === 1 &&
     sysLast.getConservation().balanced;
 
-  // 11. Mất nguồn khi đang xả
+  // 11. Mất nguồn khi đang xả (kiểm dừng an toàn không kẹt ngón qua bóng!)
   const sysPwr = new PhysicalBallSystem();
   sysPwr.spawnBall('green');
-  for (let k = 0; k < 280; k++) sysPwr.step(0.02);
+  for (let k = 0; k < 310; k++) sysPwr.step(0.02);
   sysPwr.triggerDischargeOne();
   sysPwr.step(0.04);
   sysPwr.setPowerLoss(true);

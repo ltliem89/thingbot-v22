@@ -70,8 +70,9 @@ export const P02_CONVEYOR_SPEC = {
   lugSlotMaxN: 22.0,
   // UNIFORM CENTERED LANE ARCHITECTURE:
   skidHalfWidthX: 7, // X ∈ [-7, +7] (14 mm spine)
-  paddleInnerX: 10, // Split L/R paddles span X ∈ [10, 76] and [-76, -10] -> 3 mm clear of spine, overlaps ball cheeks [10..20]!
-  paddleOuterX: 76, // 5 mm clearance to side girder inner X=81!
+  paddleInnerX: 10, // Split L/R lifting blades span X ∈ [10, 24] and [-24, -10] -> cradles 100% of Ø40 ball cheek [10..20]!
+  paddleOuterX: 24, // Narrowed on hopper side so low-profile drive bar (n≤17.5) X=±[24..89] clears Pure-U floor cleanly!
+  paddleDriveBarTopN: 17.5, // Drive bar Y_max over BSHI = 253.5 mm (20.5 mm below blade tips!)
   // Narrow single-lane front hood (X ∈ [-26, +26]) opens right wheel-arch upper space for continuous Pure-U 8-ball FIFO track!
   hoodHalfWidthX: 26,
   centeringLaneHalfWidthX: 22.5, // 45 mm clear lane (2.5 mm play each side of Ø40 ball)

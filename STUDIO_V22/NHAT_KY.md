@@ -146,5 +146,26 @@ Sao chép mục dưới vào nhật ký của bản làm việc, không xóa l�
   4. Buồng cách ly `S3` 2 ngón (`z_local=36/87`, khe `45 mm`, hành trình mở `Y=58`).
 - **Trạng thái trung thực:** **23/23 bộ test số PASS** (`PASS-SỐ` / `PASS-HÌNH-HỌC` / `PASS-MÔ PHỎNG TIẾP XÚC`), **`T10` = `CHƯA THỬ VẬT LÝ`**, **`43/43` bài kiểm vật lý = `BLOCKED`**, **`Nước = FAIL` → khóa cứng leo Đất**. Không tự push `main`.
 
+---
 
+## Checkpoint 2026-12-25 (P3) · Kiểm tra lưới tam giác 3D độc lập & thiết kế lại 3 cụm (Miệng thu / Đỉnh chuyển tiếp / Buồng nhả S3)
 
+- **Phạm vi:** Giữ nguyên máng **Pure-U 1 làn**, hốc bánh `X=±122`, `M1–M4`, `S1–S5`, tay cờ `X=−108`, chốt xoay `S1` khóa tại `(0, 190, 90)`, khóa leo Đất (`Nước = FAIL`), `public/repo/model.json` & `STUDIO_V22/SHA256SUMS.txt` chỉ đọc. Không push `main`.
+- **Thay đổi kỹ thuật chính:**
+  1. **Miệng thu & đáy cong:** Cắt khoang hở mặt sàn trước `chassis_deck_front_left/right` (`X∈[−32,+32]`), thu thanh cứng lõi con lăn vào trong `Ø40` (`38 mm`), vát phẳng `intake_lead_in` (`[106; 2,75]`), nối khít `intake_comb` (`Z=61..96`), tăng mật độ cung đáy đồng tâm `R66` lên 48 đoạn (`inner face ≥ 66,0 mm`).
+  2. **Đỉnh chuyển tiếp & Pure-U C1:** Đổi đường `Pure-U` sang nối tiếp tuyến chính xác **C1** (`line 68 + arc R46,5 + line 33 + arc R35`, `Y: 314→219`, `L=317,9 mm`, dư `+20,4 mm` @ `42,5 mm`, dốc `7,5°–25,8°`, `d_pair=40,71 mm`, `hở nắp=+3,59 mm`, bao `X∈[−25,5..140]`, `Z∈[−111,5..67,1]`, `Y_đỉnh=334`). Mở họng nạp đầu máng (`pure_u_rear_wall` từ `arc=0`, sàn+vách trước+nắp PET từ `arc=28 mm`), bỏ uốn sin `14 mm` ở đỉnh thang thay bằng cung Bezier mượt, dựng nắp cong trên (`+24,75 mm`) và dốc tựa (`−22,0 mm`) không lật pháp tuyến. Thu hẹp cánh gạt 2 má `X=±[10..24]` + thanh kéo thấp `n≤17,5`. Dời puly/cáp tời sang `X=−20, Z=−106` (hở `≥23,11 mm` với mọi `mastExt = 0..260 mm`). Dời gân nắp trên xuống `s=160`.
+  3. **Buồng nhả S3 & máng S1:** Bỏ hoàn toàn teleport `ISOLATE_ONE`; thêm cầu nối tĩnh `+Z` (`Z=42→85`), chốt chặn cầu `s3_bridge_stop` dày `2,0 mm` tại `Z=63,0` (mặt sau `62,0` chạm tiếp tuyến bóng chờ `Z=42`), tách trục thép `S1` thành 2 nửa trục `X=±[30..102]` (mở thoáng 100% mặt sàn `X∈[−26,5..+26,5]`), căn mặt trên `chute_floor` đúng `localY=0,0`. Bổ sung khóa chờ góc `S1` ổn định (`≤0,5°` trong `0,15 s`), khóa thanh trượt `S1` khi đang chuyển/xả, khóa bóng sau khi bóng trước đang qua cầu (`minBallPair ≥ 40,72 mm` khi xả 8 bóng), kẹp độ cao bóng `≥` mặt sàn nghiêng `S1` ở mọi góc xả, và bảo vệ chống kẹp ngón khi mất nguồn.
+  4. **Viewport3D & đặt tên mesh:** Gán `mesh.name` ổn định cho toàn bộ chi tiết chuyển động/dẫn bóng. Không chặn tích phân vật lý khi `isSoftwareGl` bật; hợp nhất hàng đợi `Nạp 1 / Nạp thử 3 / Nạp 8` (chỉ giảm hàng đợi khi `spawnBall().accepted === true`).
+- **Đối chứng lưới tam giác 3D độc lập (trước `hits_17ee3ff8.json` → sau):**
+  - `khung.2`: `17,06 mm (−2,94)` → **sạch (≥ 20,00 mm)**.
+  - `kho.0`: `0,20 mm (−19,80)` → **≥ 19,70 mm** (mép ngoài).
+  - `thu.2`: `0,13 mm (−19,87)` → **sạch (≥ 20,00 mm)**.
+  - `thu.4`: `0,48 mm (−19,52)` → **sạch (≥ 20,00 mm)**.
+  - `leo.21` (cáp tời `0..260 mm`): `16,66 mm (−3,34)` → **≥ 23,11 mm (+3,11 mm)**.
+  - Cánh nâng động: `2,96 mm (−17,04)` → **sạch (≥ 20,00 mm)**.
+  - `kho.22`: `17,20 mm (−2,80)` → **sạch (≥ 20,00 mm)**.
+  - `xả.0.1` (S1 −19°): `10,76 mm (−9,24)` → **sạch ở cả −57,61° / −48° / −19° / −6°**.
+  - Trục thép xuyên sàn S1: `18,14 mm (−1,86)` → **đã tách 2 nửa trục, sạch (≥ 20,00 mm)**.
+  - Dịch chuyển tức thời `ISOLATE_ONE`: `66,61 / 251,02 mm` → **0 teleport (`≤ 15,0 mm`/bước `20 ms`)**.
+  - Va chạm giữa 8 bóng đồng thời khi xả qua cầu: `30,01 mm` → **`40,72 mm` (+0,72 mm)**.
+- **Trạng thái trung thực:** Kiểm chứng hiện tại là **`PASS-SỐ` / `PASS-HÌNH-HỌC` / `PASS-MÔ PHỎNG TIẾP XÚC`**. **`T10` = `CHƯA THỬ VẬT LÝ`**, **`43/43` bài kiểm phần cứng = `BLOCKED`**, **`Nước = FAIL` → khóa cứng leo Đất**.

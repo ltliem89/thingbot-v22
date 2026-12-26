@@ -112,7 +112,9 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
   const hudSyncCounterRef = useRef(0);
   const spawnQueueRef = useRef(0);
   const spawnTimerRef = useRef(0);
+  const simAccumRef = useRef(0);
   const pendingDischargeRef = useRef(false);
+  const [s1Locked, setS1Locked] = useState(false);
 
   // Partial-16 interactive state
   const [repoLoading, setRepoLoading] = useState(true);
@@ -250,12 +252,18 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
 
   useEffect(() => {
     if (dischargeTick > 0 && ballSysRef.current) {
-      // Anti-double-trigger: if S1 is still stowed (> -2 deg), lower S1 first and wait until settled!
-      if (animStateRef.current.chuteAngle > -2) {
+      const sys = ballSysRef.current;
+      // Refuse discharge on power loss or empty robot
+      if (sys.s3.powerLost || sys.getStoredCount() === 0) return;
+      // If S1 is stowed upward (> -2 deg) or still moving toward target, queue & lower S1 first!
+      if (animStateRef.current.chuteAngle > -2 || Math.abs(animStateRef.current.chuteAngle - animStateRef.current.chuteTarget) > 0.5) {
         pendingDischargeRef.current = true;
       } else {
-        ballSysRef.current.chuteAngleDeg = animStateRef.current.chuteAngle;
-        ballSysRef.current.triggerDischargeOne();
+        sys.chuteAngleDeg = animStateRef.current.chuteAngle;
+        sys.chuteTargetDeg = animStateRef.current.chuteTarget;
+        if (!sys.triggerDischargeOne()) {
+          pendingDischargeRef.current = true;
+        }
       }
       requestRenderRef.current();
     }
@@ -522,26 +530,54 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
           const sys = ballSysRef.current;
           if (sys) {
             sys.beltRunning = a.playing && !sys.s3.powerLost;
-            sys.chuteAngleDeg = a.chuteAngle;
-            // Fire queued S3 discharge only after S1 chute physically settles below -2°!
-            if (pendingDischargeRef.current && a.chuteAngle <= -2 && sys.s3.step === 'SAFE_IDLE') {
-              pendingDischargeRef.current = false;
-              sys.triggerDischargeOne();
+            const lockedNow = sys.isS1AngleLocked();
+            if (!lockedNow) {
+              sys.chuteTargetDeg = a.chuteTarget;
+              sys.chuteAngleDeg = a.chuteAngle;
+            } else {
+              // Keep S1 physically locked during active transfer/discharge!
+              a.chuteAngle = sys.chuteAngleDeg;
+              a.chuteTarget = sys.chuteTargetDeg;
             }
-            if (a.playing && !isSoftwareGl) {
-              if (!sys.s3.powerLost) {
-                a.beltS = (a.beltS + dt * 220) % 512; // 0.22 m/s nominal target!
-                a.wheelAngle += dt * 7.38; // ~0.24 m/s on Ø65 mm wheel
-                if (spawnQueueRef.current > 0) {
-                  spawnTimerRef.current -= dt;
-                  if (spawnTimerRef.current <= 0) {
-                    sys.spawnBall(spawnQueueRef.current % 2 === 0 ? 'orange' : 'green');
-                    spawnQueueRef.current--;
-                    spawnTimerRef.current = 0.72;
+
+            // Fixed-dt (0.02 s) physics accumulator ALWAYS advances when playing — NEVER blocked by isSoftwareGl!
+            if (a.playing) {
+              simAccumRef.current = Math.min(0.1, simAccumRef.current + dt);
+              const FIXED_DT = 0.02;
+              while (simAccumRef.current >= FIXED_DT) {
+                simAccumRef.current -= FIXED_DT;
+                if (!sys.s3.powerLost) {
+                  a.beltS = (a.beltS + FIXED_DT * 220) % 512; // 0.22 m/s nominal target
+                  a.wheelAngle += FIXED_DT * 7.38; // ~0.24 m/s on Ø65 mm wheel
+                  if (spawnQueueRef.current > 0) {
+                    spawnTimerRef.current -= FIXED_DT;
+                    if (spawnTimerRef.current <= 0) {
+                      // Unified queue: decrement ONLY when spawnBall() returns accepted: true!
+                      const res = sys.spawnBall(
+                        spawnQueueRef.current % 2 === 0 ? 'orange' : 'green'
+                      );
+                      if (res.accepted) {
+                        spawnQueueRef.current--;
+                        spawnTimerRef.current = 0.72;
+                      } else if (res.reason === 'FULL_8_BALLS_9TH_REJECTED') {
+                        spawnQueueRef.current = 0; // stop queuing once robot is full 8/8
+                      } else {
+                        spawnTimerRef.current = 0.08; // mouth busy -> retry smoothly!
+                      }
+                    }
                   }
                 }
+                sys.step(FIXED_DT, 0, 0, a.beltS);
+                // Fire queued S3 discharge ONLY after S1 chute physically settles (<=0.5° for 0.15 s)!
+                if (
+                  pendingDischargeRef.current &&
+                  sys.chuteAngleDeg <= -2 &&
+                  sys.s3.step === 'SAFE_IDLE' &&
+                  sys.triggerDischargeOne()
+                ) {
+                  pendingDischargeRef.current = false;
+                }
               }
-              sys.step(dt, 0, 0, a.beltS);
               animating = true;
             }
             if (a.dischargePhase > 0) {
@@ -563,13 +599,15 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
             v22Kin.ballTestMode = a.ballTestMode;
             v22Kin.ballTestTime = a.ballTestTime;
             v22Kin.liveBalls = sys.balls;
+            v22Kin.s3BridgeStopClosed = sys.s3.bridgeStopClosed;
             v22Kin.s3RearClosed = sys.s3.rearClosed;
             v22Kin.s3FrontClosed = sys.s3.frontClosed;
             v22.applyKinematics(v22Kin);
 
             hudSyncCounterRef.current++;
-            if (hudSyncCounterRef.current % 8 === 0 || isSoftwareGl) {
+            if (hudSyncCounterRef.current % 6 === 0 || isSoftwareGl) {
               syncHudFromSystem(sys);
+              setS1Locked(sys.isS1AngleLocked());
             }
           }
         }
@@ -721,7 +759,7 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
         </div>
         <div className="mt-0.5 text-[11px] text-slate-600 tabular-nums">
           {mode === 'v22clean'
-            ? 'B=244 (279/290) · v_r/v_b=1,122× · δ=4,0 mm · Pure-U 327,5 mm (7,7°–15,3°) · PASS-SỐ / CHƯA THỬ VẬT LÝ'
+            ? 'B=244 (279/290) · v_r/v_b=1,122× · δ=4,0 mm · Pure-U C1 314,8 mm (7,6°–23,2°) · PASS-SỐ / CHƯA THỬ VẬT LÝ'
             : mode === 'partial16'
               ? 'ĐỐI CHỨNG CŨ (còn FAST*, 7 cụm lơ lửng, hở DRSH 14,5 mm, cờ lật ngang)'
               : mode === 'coupon'
@@ -890,7 +928,7 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
             </label>
             <label className="space-y-1">
               <div className="flex justify-between font-medium text-slate-700">
-                <span>Máng xả (S1)</span>
+                <span>Máng xả (S1){mode === 'v22clean' && s1Locked ? ' · KHÓA' : ''}</span>
                 <span className="font-mono tabular-nums">{chuteAngle}°</span>
               </div>
               <input
@@ -898,8 +936,12 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
                 min={mode === 'v22clean' ? -58 : -12}
                 max={82}
                 value={chuteAngle}
-                onChange={(e) => setChuteAngle(Number(e.target.value))}
-                className="w-full"
+                disabled={mode === 'v22clean' && s1Locked}
+                onChange={(e) => {
+                  if (mode === 'v22clean' && ballSysRef.current?.isS1AngleLocked()) return;
+                  setChuteAngle(Number(e.target.value));
+                }}
+                className="w-full disabled:opacity-45"
               />
             </label>
             <label className="space-y-1">
@@ -1100,15 +1142,10 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
                     </button>
                     <button
                       onClick={() => {
-                        const sys = ballSysRef.current;
-                        if (!sys) return;
-                        for (let i = 0; i < 3; i++) {
-                          sys.spawnBall(i % 2 === 0 ? 'orange' : 'green');
-                          for (let k = 0; k < 60; k++) sys.step(0.02);
-                        }
-                        for (let k = 0; k < 180; k++) sys.step(0.02);
+                        spawnQueueRef.current += 3;
+                        spawnTimerRef.current = 0;
                         setBallTest('eight');
-                        syncHudFromSystem(sys);
+                        setPlaying(true);
                         requestRenderRef.current();
                       }}
                       className="rounded-md border border-teal-500 bg-teal-50 px-2.5 py-1.5 text-xs font-medium text-teal-900 hover:bg-teal-100 whitespace-nowrap"
@@ -1117,7 +1154,8 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
                     </button>
                     <button
                       onClick={() => {
-                        ballSysRef.current?.spawnBall('orange');
+                        spawnQueueRef.current += 1;
+                        spawnTimerRef.current = 0;
                         setBallTest('single');
                         setPlaying(true);
                         requestRenderRef.current();
@@ -1140,10 +1178,13 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
                     </button>
                     <button
                       onClick={() => {
-                        if (chuteAngle > -2) setChuteAngle(-19);
+                        const sys = ballSysRef.current;
+                        if (!sys || sys.s3.powerLost || sys.getStoredCount() === 0) return;
+                        if (chuteAngle > -2 && !sys.isS1AngleLocked()) setChuteAngle(-19);
                         setDischargeTick((t) => t + 1);
                       }}
-                      className="rounded-md border border-emerald-400 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100 whitespace-nowrap"
+                      disabled={powerLost || hudStats.stored === 0}
+                      className="rounded-md border border-emerald-400 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100 disabled:opacity-45 whitespace-nowrap"
                     >
                       Xả 1 (S3)
                     </button>
@@ -1169,8 +1210,11 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
                       onClick={() => {
                         ballSysRef.current?.reset();
                         setPowerLost(false);
+                        setS1Locked(false);
                         pendingDischargeRef.current = false;
                         spawnQueueRef.current = 0;
+                        spawnTimerRef.current = 0;
+                        simAccumRef.current = 0;
                         setHudStats({
                           accepted: 0,
                           stored: 0,
