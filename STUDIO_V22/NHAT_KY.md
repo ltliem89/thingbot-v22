@@ -121,4 +121,30 @@ Sao chép mục dưới vào nhật ký của bản làm việc, không xóa l�
 - **Tệp đã sửa:** `src/domain/intakePhysics.ts`, `src/domain/ballSystemR2.ts`, `src/scene/buildV22Mechanical.ts`, `src/components/Viewport3D.tsx`, `tests/v22.test.ts`.
 - **Ghi chú trung thực:** Kiểm chứng bằng số/mô phỏng (`PASS-SỐ` / `PASS-HÌNH-HỌC` / `PASS-MÔ PHỎNG TIẾP XÚC`); **`T10` = `CHƯA THỬ VẬT LÝ`**, **`43/43` kiểm phần cứng thật = `BLOCKED`**, khóa leo Đất (`Nước = FAIL`) giữ nguyên.
 
+---
+
+## Checkpoint 2026-12-25 (P0 → P1 → P2) · Hốc bánh `X=±122` & Một đường bóng Ø40 liên tục `Pure-U`
+
+- **Tài liệu đặc tả:** `public/assets/aistudio/V22_e541d5d8.md` (`public/repo/model.json` và `STUDIO_V22/SHA256SUMS.txt` giữ chỉ đọc nguyên vẹn).
+- **Khắc phục triệt để 7 lỗi P0 (số trước → sau):**
+  1. **Bao đai ốc / trục bánh:** `X=±128`, đai ốc `±143,5` dày 4 (**291 mm > 290**) → lồng bánh **`X=±122`** (`B=244`, tỉ số `244/256=0,953125`), trục dài `84 mm` (`±56..±140`), đai ốc `±137,5` (**279,0 mm**), vách hốc tháo được `|X|=143..145` (**290,0 mm**, hở đai ốc `+3,5 mm`), giảm cánh tay đòn `46→40 mm` (**−13,0% mô-men uốn**).
+  2. **Giao thoa TT ↔ 2×18650:** Chồng `[11, 19,5, 35]` mm mỗi bên → dịch TT ra **`X=±60`** (`[47,73]`), pin `22×22×74` tại **`X=±29, Y=22, Z=−106`**. Kết quả: **TT↔pin = 0 (`+7 mm`)**, **pin↔cột = 0 (`+6 mm`)**, **pin↔M4 = 0 (`+12,37 mm`)**.
+  3. **Sàn hữu ích trên hốc bánh:** `|X|=84..137, Z=−107..−33, Y_đáy=70` (`≥69,0 +1 mm`) → **7.844 mm² thô / 62,96 cm² ròng**.
+  4. **Đáy cong đồng tâm Method A (triệt điểm kẹp):** Con lăn `Ø60` tại `[72,20; 94,905]`, đáy cong đồng tâm **`R66`** (tâm bóng **`R46`** đều `+46,000 mm`, khe `36,000 mm`, ép `δ=4,00 mm`), `jack=[93,338; 81,556]` (`BSLO=80,000`, `rol=25,000`). Quét cánh gạt `r=38`: hở sàn `+4,26 mm`, hở con lăn `+12,70 mm`.
+  5. **Mép nắp trước & rãnh tai kẹp:** Thu hẹp nắp đơn làn **`X∈[−26,+26], s∈[18,0..205,0]`** (hở con lăn `+3,97 mm`, mở rộng không gian trên hốc bánh). Hạ dầm biên xuống **`n∈[−8,0..10,5]`**, mở hẳn khe tai kẹp **`n∈[11,0..22,0]`** (dư `+3,16 / +4,34 mm`).
+  6. **So sánh phương án máng 8 bóng (`Helix` vs `Pure-U`):**
+     - `2×4 phẳng` (cũ): **LOẠI** (tắc cầu cửa S3).
+     - `2 tầng trong thân`: **LOẠI** (khe dưới 34 mm < Ø40, cần thêm động cơ).
+     - `Helix 1 vòng trên hốc bánh`: **LOẠI** (bước cao 46 mm quá sát, dốc đáy `2,3°` gây kẹt, chạm nắp `−8,66 mm`).
+     - **`Pure-U 1 hàng liên tục (+X)`**: **CHỌN** — `L=327,53 mm` (dư **`+30,03 mm`** @42,5 mm), dốc **`7,65°–15,35°`**, hở nắp **`+69,21 mm`**, hở dầm **`+13,85 mm`**, hở puly `BSHI` **`+2,55 mm`**, trượt 8 bóng **`d_min=41,61 mm`**, bao **`X∈[−25,5..143,7], Z∈[−109,5..117,4], Y_đỉnh=296,5`**, đối diện tay cờ (`X=−108`), chân cột tựa lên sàn hốc bánh trái (`X=+112, Y=70`).
+  7. **Cửa `S3`, vật lý lăn & bảo toàn bóng:** Nâng tâm ngón mở lên **`Y_local=58,0`** (`đáy=44,0`, dư **`+2,5 mm`** trên đỉnh bóng `41,5`). Thay vận tốc hằng bằng gia tốc lăn thật bóng rỗng **`a = g(sin α − μ_r cos α)/(1 + 2/3)`**, đếm `dischargedTotal` **chỉ khi đuôi bóng rời máng (`z_local − 20 ≥ 180 mm`)**, giữ màu ID cố định, và kiểm soát **bất biến bảo toàn `Nhận = Trong xe + Ra máng + Trả lại`**.
+- **P2 Công cụ kiểm tra 3D (`Viewport3D.tsx`):** Mặc định **trống `0/8`**, thêm **`+1 bước`**, **`Nạp thử 3`**, **`Mất điện`** (khóa 2 ngón S3, dừng băng, trọng lực vẫn tác động lên bóng đang lăn), góc nhìn **`Đáy`** & **`Trên 1→8`**, tách lệnh góc `S1` khỏi `Xả 1 (S3)` chống xả đôi.
+- **Danh mục coupon in thử `256³` (chưa duyệt in hàng loạt):**
+  1. Cụm hốc bánh trái/phải + đai ốc khóa `X=±122` (`≤100×80×80`).
+  2. Máng cong đồng tâm Method A `R66` + gối con lăn `Ø60` + mũi vát `PET1`.
+  3. Khúc cua `+Z` máng `Pure-U` kèm nắp gài PET trong suốt.
+  4. Buồng cách ly `S3` 2 ngón (`z_local=36/87`, khe `45 mm`, hành trình mở `Y=58`).
+- **Trạng thái trung thực:** **23/23 bộ test số PASS** (`PASS-SỐ` / `PASS-HÌNH-HỌC` / `PASS-MÔ PHỎNG TIẾP XÚC`), **`T10` = `CHƯA THỬ VẬT LÝ`**, **`43/43` bài kiểm vật lý = `BLOCKED`**, **`Nước = FAIL` → khóa cứng leo Đất**. Không tự push `main`.
+
+
 

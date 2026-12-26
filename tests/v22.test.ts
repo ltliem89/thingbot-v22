@@ -50,15 +50,18 @@ import {
   auditIntakeUniformity,
   auditP01Clearances,
   auditP02ConveyorClearances,
+  auditP0WheelArchAndDecks,
   evaluateIntakeBallPath,
 } from '../src/domain/intakePhysics';
 import {
   auditS1ChuteTargetsPhysics,
   auditSerpentineGeometry,
+  auditSweptTrackCollisions,
   evaluateSerpentineBallPath,
   getSerpentinePathLengthMm,
   HOPPER_ARCHITECTURES_COMPARISON,
   PhysicalBallSystem,
+  rollingAccelMmS2,
   runMandatoryBallTests12,
   SPACE_AUDIT_ZONES,
 } from '../src/domain/ballSystemR2';
@@ -449,20 +452,36 @@ test('T10-T11: P90 uses ceil(0.9n) and keeps DNF as +Infinity', () => {
   assert.equal(leaveBallRouteDeadlineSec(35, 165), 130);
 });
 
-// ================= P0-01 & P0-02 =================
-test('P0-01: drive U-bracket zero gap, lock-nuts <=290 mm, Ø56 caster clear, intake mouth >=156 mm', () => {
+// ================= P0-01 & P0-02 (WHEEL ARCHES X=±122 & METHOD A) =================
+test('P0-01: wheel arches X=±122 (bbox 279/290 mm), ZERO TT/battery/mast/M4 overlap, usable upper decks', () => {
   const r = auditP01Clearances();
   assert.equal(r.motorToBracketGapMm, 0);
   assert.equal(r.passDriveWidth, true);
-  assert.equal(r.totalWidthAtLockNutsMm, 287);
+  assert.equal(r.totalWidthAtLockNutsMm, 279);
+  assert.equal(r.totalWidthAtArchPanelsMm, 290);
+  assert.equal(r.wheelTrackMm, 244);
+  assert.equal(r.cantileverArmReductionPct, 13);
   assert.equal(r.passCasterKeepout, true);
   assert.ok(r.casterInnerToRailGapMm >= 4);
   assert.ok(r.casterOuterMarginTo290Mm >= 1);
   assert.equal(r.passMouthUnblocked, true);
   assert.equal(r.intakeMouthClearWidthMm, 160);
+
+  const d = auditP0WheelArchAndDecks();
+  assert.equal(d.passZeroMotorBatteryOverlap, true);
+  assert.equal(d.ttToBatOverlapMm3, 0);
+  assert.equal(d.batToMastOverlapMm3, 0);
+  assert.equal(d.batToM4OverlapMm3, 0);
+  assert.ok(d.ttToBatGapXMm >= 7);
+  assert.ok(d.batToMastGapXMm >= 6);
+  assert.ok(d.batToM4GapYMm >= 12);
+  assert.equal(d.passArchVerticalClear, true);
+  assert.equal(d.passNetDeckPositive, true);
+  assert.ok(d.netUsableDeckAreaCm2 >= 60);
+  assert.ok(d.passOuterPanelClearToLockMm >= 3.5);
 });
 
-test('P0-02: continuous ball elevator clears skid/wall/hood/floor/roller/hopper & path has zero jumps', () => {
+test('P0-02: Method A concentric R66 bed, open lug slot (n∈[11..22]), narrow hood gap >=2 mm, zero path jumps', () => {
   const c = auditP02ConveyorClearances();
   assert.equal(c.centerDistanceMm, 220);
   assert.equal(c.zeroPaddleToSkidCollision, true);
@@ -471,11 +490,14 @@ test('P0-02: continuous ball elevator clears skid/wall/hood/floor/roller/hopper 
   assert.equal(c.zeroPaddleToFloorCollision, true);
   assert.equal(c.zeroPaddleToRollerCollision, true);
   assert.equal(c.zeroHoodToHopperCollision, true);
+  assert.equal(c.zeroHoodToRollerCollision, true);
+  assert.ok(c.hoodStartGapToRollerMm >= 3.5);
+  assert.equal(c.zeroLugToGirderCollision, true);
+  assert.ok(c.lugBotClearMm >= 3 && c.lugTopClearMm >= 4);
   assert.equal(c.ballCannotEscapeFrontGap, true);
   assert.equal(c.rollerSqueezeValid, true);
-  assert.ok(c.paddleRetentionPct >= 55); // catches past Ø40 ball center!
+  assert.ok(c.paddleRetentionPct >= 55);
 
-  // Sample 201 points u ∈ [0, 1] for C0 continuity & floor clearance (ball bottom >= 0)
   let prev = evaluateIntakeBallPath(0, 0);
   assert.ok(prev.y >= 20);
   let maxStep = 0;
@@ -490,24 +512,36 @@ test('P0-02: continuous ball elevator clears skid/wall/hood/floor/roller/hopper 
   assert.equal(prev.stage, 'hopper_settle');
 });
 
-// ================= R2: BALL SYSTEM REENGINEERING =================
-test('R2: SPACE AUDIT covers 4 categories & Option C serpentine passes geometry/slope/hood/500mm', () => {
+// ================= P1: PURE-U SWEPT TRACK & ROLLING PHYSICS =================
+test('P1: SPACE AUDIT covers 4 categories, Helix rejected vs Pure-U selected, zero swept collision & S3 clear', () => {
   const cats = new Set(SPACE_AUDIT_ZONES.map((z) => z.category));
   assert.deepEqual([...cats].sort(), ['ball_candidate', 'forbidden', 'occupied', 'sweep_keepout']);
   assert.equal(HOPPER_ARCHITECTURES_COMPARISON.filter((a) => a.verdict === 'CHỌN').length, 1);
   assert.equal(HOPPER_ARCHITECTURES_COMPARISON.find((a) => a.verdict === 'CHỌN')?.id, 'C');
+  assert.equal(HOPPER_ARCHITECTURES_COMPARISON.find((a) => a.id === 'H')?.verdict, 'LOẠI');
+
+  const sw = auditSweptTrackCollisions();
+  assert.equal(sw.passTrackSlope, true);
+  assert.ok(sw.minSlopeDeg >= 7.5);
+  assert.equal(sw.passHoodClearance, true);
+  assert.ok(sw.minHoodGapMm >= 60);
+  assert.equal(sw.passGirderClearance, true);
+  assert.equal(sw.passBshiClearance, true);
+  assert.ok(sw.minBshiGapMm >= 2.0);
+  assert.equal(sw.passSlidingZeroOverlap, true);
+  assert.ok(sw.slidingMinBallPairMm >= 41.5);
+  assert.equal(sw.passEnvelope, true);
+  assert.equal(sw.passS3OpenClearance, true);
+  assert.ok(sw.s3OpenClearAboveBallMm >= 2.5);
+  assert.equal(sw.passFlagArmSeparation, true);
 
   const g = auditSerpentineGeometry();
   assert.equal(g.capacity, 8);
   assert.equal(g.passZeroOverlap, true);
-  assert.ok(g.minPairDistMm >= 42);
-  assert.equal(g.passHoodClearance, true);
-  assert.ok(g.minHoodGapMm >= 6);
   assert.equal(g.passGravitySlope, true);
-  assert.equal(g.passEnvelope500, true);
 });
 
-test('R2: S1 4-target physics audit flags cam/R1 exit speed & ALL 12 mandatory ball tests have 0 FAIL', () => {
+test('P1/P2: S1 4-target physics audit flags cam/R1 exit speed & ALL 12 mandatory ball tests have 0 FAIL', () => {
   const s1 = auditS1ChuteTargetsPhysics();
   assert.equal(s1.length, 4);
   assert.ok(s1.every((r) => r.rollerClearMm > 20));
@@ -521,38 +555,65 @@ test('R2: S1 4-target physics audit flags cam/R1 exit speed & ALL 12 mandatory b
   assert.equal(report.find((r) => r.id === 'T10')?.status, 'CHƯA THỬ VẬT LÝ');
 });
 
-test('R2-UNIFORM: matched 15T:35T roller speed (1.122x), 4.0 mm nip, centered spine+twin-cheek cradling, X=0 carry & paddle phase lock', () => {
+test('P1-UNIFORM: matched 15T:35T (1.122x), concentric R46 zero-pinch, lateral offsets X=0..±50, real rolling & conservation', () => {
   const u = auditIntakeUniformity();
-  assert.equal(u.passSpeedMatched, true, `speed ratio out of [1.0,1.25]: ${u.rollerToBeltSpeedRatio}`);
+  assert.equal(u.passSpeedMatched, true);
   assert.equal(u.rollerToBeltSpeedRatio, 1.122);
   assert.equal(u.passGearCenterAndBearing, true);
   assert.equal(u.passUniformNip, true);
   assert.equal(u.nipCompressionMm, 4.0);
+  assert.equal(u.passConcentricZeroPinch, true);
+  assert.equal(u.concentricMinDistMm, 46);
   assert.equal(u.passCenteredBallSupportedAndCradled, true);
   assert.equal(u.passCenteringRailClearance, true);
   assert.equal(u.passFunnelClearance, true);
 
-  // Verify ball stays strictly dead-center (X = 0) during mouth, lower transition & elevator carry
+  // Real hollow-sphere rolling accel > 0 on minimum Pure-U slope (7.65 deg)
+  assert.ok(rollingAccelMmS2((7.65 * Math.PI) / 180) > 600);
+
+  // Verify ball stays strictly dead-center (X = 0) across mouth, Method A R46, elevator & BSHI crest
   for (let i = 0; i <= 100; i++) {
-    const t = (i / 100) * 0.519;
+    const t = (i / 100) * 0.579;
     const p = evaluateSerpentineBallPath(t);
     assert.equal(p.x, 0, `Ball drifted off-center at u=${t.toFixed(3)}: x=${p.x}`);
   }
   assert.ok(getSerpentinePathLengthMm() > 650);
 
-  // Verify live paddle-pocket synchronization locks a carrying ball inside an orange paddle!
-  const sys = new PhysicalBallSystem();
-  sys.spawnBall('orange');
-  let sawPaddleLock = false;
-  for (let i = 0; i < 120; i++) {
-    sys.step(0.02);
-    const b = sys.balls[0];
-    if (b && b.carriedPaddleIndex !== null) {
-      sawPaddleLock = true;
-      break;
+  // Lateral offsets X = 0, ±20, ±40, ±50 center cleanly, conserve count, & lock into real paddle pockets!
+  const offsets = [0, 20, -20, 40, -40, 50, -50];
+  for (const ox of offsets) {
+    const sys = new PhysicalBallSystem();
+    const res = sys.spawnBall('orange', ox);
+    assert.equal(res.accepted, true);
+    let sawLock = false;
+    for (let i = 0; i < 280; i++) {
+      sys.step(0.02);
+      if (sys.balls[0]?.carriedPaddleIndex !== null) sawLock = true;
     }
+    assert.equal(sawLock, true, `offset X=${ox} never captured real paddle`);
+    assert.equal(sys.balls[0]?.x, 0, `offset X=${ox} failed to center`);
+    assert.equal(sys.getConservation().balanced, true);
   }
-  assert.equal(sawPaddleLock, true, 'Expected ball to lock into an empty orange paddle pocket');
+
+  // Simultaneous double-spawn at mouth rejects overlapping ball cleanly
+  const sysSim = new PhysicalBallSystem();
+  assert.equal(sysSim.spawnBall('orange', 0).accepted, true);
+  assert.equal(sysSim.spawnBall('green', 10).accepted, false);
+  assert.equal(sysSim.getConservation().balanced, true);
+
+  // Permanent colorIndex preserved when front ball exits
+  const sysCol = new PhysicalBallSystem();
+  sysCol.spawnBall('orange');
+  const firstColorIdx = sysCol.balls[0].colorIndex;
+  for (let k = 0; k < 55; k++) sysCol.step(0.02);
+  sysCol.spawnBall('green');
+  const secondColorIdx = sysCol.balls[1].colorIndex;
+  assert.notEqual(firstColorIdx, secondColorIdx);
+  for (let k = 0; k < 250; k++) sysCol.step(0.02);
+  assert.equal(sysCol.triggerDischargeOne(), true);
+  for (let k = 0; k < 70; k++) sysCol.step(0.02);
+  assert.equal(sysCol.balls[0].colorIndex, secondColorIdx);
+  assert.equal(sysCol.getConservation().balanced, true);
 });
 
 console.log(`\nALL ${passed} V22 ENGINEERING TESTS PASSED (PASS-SỐ only; real hardware = BLOCKED).`);

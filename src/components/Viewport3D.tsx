@@ -45,6 +45,8 @@ const CAMERA_PRESETS: Record<
   repoFront: { pos: [0, 210, 620], target: [0, 185, -10] },
   repoSide: { pos: [620, 210, -10], target: [0, 185, -10] },
   repoTop: { pos: [0, 740, 1], target: [0, 140, -10] },
+  repoBottom: { pos: [0, -480, 120], target: [0, 35, 10] },
+  topArrows: { pos: [110, 560, 260], target: [45, 245, 5] },
   cutLong: { pos: [370, 152, 26], target: [0, 144, 14] },
   cutCross: { pos: [0, 315, -72], target: [0, 134, 8] },
   couponIso: { pos: [215, 225, 245], target: [0, 4, 0] },
@@ -77,15 +79,22 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
   const [xRayMode, setXRayMode] = useState(false);
   const [showTrajectory, setShowTrajectory] = useState(true);
   const [showCollisions, setShowCollisions] = useState(false);
+  const [powerLost, setPowerLost] = useState(false);
   const [hudStats, setHudStats] = useState<{
+    accepted: number;
     stored: number;
+    returned: number;
+    balanced: boolean;
     rejected: number;
     s3Step: S3CycleStep;
     rearClosed: boolean;
     frontClosed: boolean;
     discharged: number;
   }>({
+    accepted: 0,
     stored: 0,
+    returned: 0,
+    balanced: true,
     rejected: 0,
     s3Step: 'SAFE_IDLE',
     rearClosed: true,
@@ -93,21 +102,17 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
     discharged: 0,
   });
 
-  // Real physical ball state machine (NO static fake balls!)
+  // Real physical ball state machine — defaults EMPTY (0/8) for honest match start!
   const ballSysRef = useRef<PhysicalBallSystem | null>(null);
   if (!ballSysRef.current) {
     const sys = new PhysicalBallSystem();
-    // Seed 3 real balls and physically step them into Serpentine Slots 0,1,2 so initial view is alive!
-    for (let i = 0; i < 3; i++) {
-      sys.spawnBall(i % 2 === 0 ? 'orange' : 'green');
-      for (let k = 0; k < 55; k++) sys.step(0.02);
-    }
-    for (let k = 0; k < 90; k++) sys.step(0.02);
+    sys.requireChuteSettled = true;
     ballSysRef.current = sys;
   }
   const hudSyncCounterRef = useRef(0);
   const spawnQueueRef = useRef(0);
   const spawnTimerRef = useRef(0);
+  const pendingDischargeRef = useRef(false);
 
   // Partial-16 interactive state
   const [repoLoading, setRepoLoading] = useState(true);
@@ -245,12 +250,31 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
 
   useEffect(() => {
     if (dischargeTick > 0 && ballSysRef.current) {
-      ballSysRef.current.chuteAngleDeg = chuteAngle > 0 ? -19 : chuteAngle;
-      ballSysRef.current.triggerDischargeOne();
-      animStateRef.current.dischargePhase = 0.01;
+      // Anti-double-trigger: if S1 is still stowed (> -2 deg), lower S1 first and wait until settled!
+      if (animStateRef.current.chuteAngle > -2) {
+        pendingDischargeRef.current = true;
+      } else {
+        ballSysRef.current.chuteAngleDeg = animStateRef.current.chuteAngle;
+        ballSysRef.current.triggerDischargeOne();
+      }
       requestRenderRef.current();
     }
-  }, [dischargeTick, chuteAngle]);
+  }, [dischargeTick]);
+
+  const syncHudFromSystem = (sys: PhysicalBallSystem) => {
+    const cons = sys.getConservation();
+    setHudStats({
+      accepted: cons.accepted,
+      stored: cons.inSystem,
+      returned: cons.returned,
+      balanced: cons.balanced,
+      rejected: sys.rejectedCount,
+      s3Step: sys.s3.step,
+      rearClosed: sys.s3.rearClosed,
+      frontClosed: sys.s3.frontClosed,
+      discharged: cons.discharged,
+    });
+  };
 
   const goToPreset = (key: keyof typeof CAMERA_PRESETS) => {
     const p = CAMERA_PRESETS[key];
@@ -347,7 +371,7 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
     controls.dampingFactor = 0.08;
     controls.minDistance = 85;
     controls.maxDistance = 3200;
-    controls.maxPolarAngle = Math.PI * 0.495;
+    controls.maxPolarAngle = Math.PI * 0.95; // allow inspecting underside & wheel arches!
     controls.update();
 
     if (!isSoftwareGl) {
@@ -497,17 +521,24 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
 
           const sys = ballSysRef.current;
           if (sys) {
-            sys.beltRunning = a.playing;
+            sys.beltRunning = a.playing && !sys.s3.powerLost;
             sys.chuteAngleDeg = a.chuteAngle;
+            // Fire queued S3 discharge only after S1 chute physically settles below -2°!
+            if (pendingDischargeRef.current && a.chuteAngle <= -2 && sys.s3.step === 'SAFE_IDLE') {
+              pendingDischargeRef.current = false;
+              sys.triggerDischargeOne();
+            }
             if (a.playing && !isSoftwareGl) {
-              a.beltS = (a.beltS + dt * 220) % 512; // 0.22 m/s nominal target!
-              a.wheelAngle += dt * 7.38; // ~0.24 m/s on Ø65 mm wheel
-              if (spawnQueueRef.current > 0) {
-                spawnTimerRef.current -= dt;
-                if (spawnTimerRef.current <= 0) {
-                  sys.spawnBall(spawnQueueRef.current % 2 === 0 ? 'orange' : 'green');
-                  spawnQueueRef.current--;
-                  spawnTimerRef.current = 0.72;
+              if (!sys.s3.powerLost) {
+                a.beltS = (a.beltS + dt * 220) % 512; // 0.22 m/s nominal target!
+                a.wheelAngle += dt * 7.38; // ~0.24 m/s on Ø65 mm wheel
+                if (spawnQueueRef.current > 0) {
+                  spawnTimerRef.current -= dt;
+                  if (spawnTimerRef.current <= 0) {
+                    sys.spawnBall(spawnQueueRef.current % 2 === 0 ? 'orange' : 'green');
+                    spawnQueueRef.current--;
+                    spawnTimerRef.current = 0.72;
+                  }
                 }
               }
               sys.step(dt, 0, 0, a.beltS);
@@ -519,7 +550,7 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
               else animating = true;
             }
 
-            v22Kin.playing = a.playing;
+            v22Kin.playing = a.playing && !sys.s3.powerLost;
             v22Kin.beltS = a.beltS;
             v22Kin.casterYawRad = a.casterYaw;
             v22Kin.chuteAngleDeg = a.chuteAngle;
@@ -538,14 +569,7 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
 
             hudSyncCounterRef.current++;
             if (hudSyncCounterRef.current % 8 === 0 || isSoftwareGl) {
-              setHudStats({
-                stored: sys.getStoredCount(),
-                rejected: sys.rejectedCount,
-                s3Step: sys.s3.step,
-                rearClosed: sys.s3.rearClosed,
-                frontClosed: sys.s3.frontClosed,
-                discharged: sys.s3.dischargedTotal,
-              });
+              syncHudFromSystem(sys);
             }
           }
         }
@@ -682,13 +706,13 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
       <div className="pointer-events-none absolute top-4 left-4 z-10 rounded-lg border border-slate-300/90 bg-[#F8FAFC]/95 px-3.5 py-2.5 text-[#0F172A] shadow-sm">
         <div className="text-xs font-semibold tracking-tight">
           {mode === 'v22clean'
-            ? `HG-1 V22 · Hệ bóng R2 (Serpentine 1 hàng · Option C${
+            ? `HG-1 V22 · Hốc bánh ±122 & Đường bóng Pure-U 1 dòng${
                 cutaway === 'longitudinal'
                   ? ' · Cắt dọc'
                   : cutaway === 'transverse'
                     ? ' · Cắt ngang'
                     : ''
-              }${xRayMode ? ' · Xuyên thân' : ''})`
+              }${xRayMode ? ' · Xuyên thân' : ''}${powerLost ? ' · MẤT ĐIỆN' : ''}`
             : mode === 'partial16'
               ? `Mô hình gốc repo (partial-16 · ${repoPartsCount || 345} chi tiết)`
               : mode === 'coupon'
@@ -697,7 +721,7 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
         </div>
         <div className="mt-0.5 text-[11px] text-slate-600 tabular-nums">
           {mode === 'v22clean'
-            ? 'Cuốn đồng nhất: 15T:35T (v_r/v_b=1,12×) · ép δ=4,0 mm · rãnh 45 mm đồng bộ cánh gạt · S3 2 ngón · PASS-SỐ / CHƯA THỬ VẬT LÝ'
+            ? 'B=244 (279/290) · v_r/v_b=1,122× · δ=4,0 mm · Pure-U 327,5 mm (7,7°–15,3°) · PASS-SỐ / CHƯA THỬ VẬT LÝ'
             : mode === 'partial16'
               ? 'ĐỐI CHỨNG CŨ (còn FAST*, 7 cụm lơ lửng, hở DRSH 14,5 mm, cờ lật ngang)'
               : mode === 'coupon'
@@ -710,26 +734,31 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
         </div>
       </div>
 
-      {/* Top-right live ball system & SPACE AUDIT status card (V22 R2) */}
+      {/* Top-right live ball system & conservation status card (V22 Pure-U) */}
       {mode === 'v22clean' && (
-        <div className="pointer-events-none absolute top-4 right-4 z-10 w-60 rounded-lg border border-slate-300/90 bg-[#F8FAFC]/95 p-2.5 text-[11px] text-[#0F172A] shadow-sm tabular-nums">
+        <div className="pointer-events-none absolute top-4 right-4 z-10 w-64 rounded-lg border border-slate-300/90 bg-[#F8FAFC]/95 p-2.5 text-[11px] text-[#0F172A] shadow-sm tabular-nums">
           <div className="flex items-center justify-between font-semibold">
-            <span>Khoang bóng (Option C)</span>
+            <span>Khoang Pure-U (FIFO)</span>
             <span className="font-mono text-[#1D4ED8]">{hudStats.stored} / 8</span>
           </div>
           <div className="mt-1 grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10.5px] text-slate-600">
-            <span>Đã xả: <b className="text-slate-900">{hudStats.discharged}</b></span>
+            <span>Nhận: <b className="text-slate-900">{hudStats.accepted}</b></span>
+            <span>Ra máng: <b className="text-slate-900">{hudStats.discharged}</b></span>
+            <span>Trả lại: <b className="text-slate-900">{hudStats.returned}</b></span>
             <span>Từ chối 9+: <b className="text-slate-900">{hudStats.rejected}</b></span>
             <span>Máng S1: <b className="text-slate-900">{Math.round(chuteAngle)}°</b></span>
             <span>Cửa S3: <b className="text-slate-900">{hudStats.rearClosed ? 'Đ' : 'M'}/{hudStats.frontClosed ? 'Đ' : 'M'}</b></span>
           </div>
-          <div className="mt-1 truncate font-mono text-[10px] text-slate-500">
-            S3: {hudStats.s3Step}
+          <div className="mt-1 flex items-center justify-between border-t border-slate-200 pt-1 text-[10px]">
+            <span className="truncate font-mono text-slate-500">S3: {hudStats.s3Step}</span>
+            <span className={hudStats.balanced ? 'font-semibold text-emerald-700' : 'font-semibold text-red-600'}>
+              {hudStats.balanced ? 'Bảo toàn OK' : 'LỆCH SỐ'}
+            </span>
           </div>
           {showSpaceAudit && (
             <div className="mt-2 grid grid-cols-2 gap-1 border-t border-slate-200 pt-1.5 text-[10px]">
               <span className="flex items-center gap-1"><i className="inline-block h-2 w-2 rounded-sm bg-slate-700" />Đã chiếm</span>
-              <span className="flex items-center gap-1"><i className="inline-block h-2 w-2 rounded-sm bg-emerald-600" />Chứa bóng</span>
+              <span className="flex items-center gap-1"><i className="inline-block h-2 w-2 rounded-sm bg-emerald-600" />Sàn/Máng</span>
               <span className="flex items-center gap-1"><i className="inline-block h-2 w-2 rounded-sm bg-amber-500" />Vùng quét</span>
               <span className="flex items-center gap-1"><i className="inline-block h-2 w-2 rounded-sm bg-red-600" />Vùng cấm</span>
             </div>
@@ -1054,6 +1083,40 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
                     </button>
                     <button
                       onClick={() => {
+                        const sys = ballSysRef.current;
+                        if (!sys) return;
+                        setPlaying(false);
+                        animStateRef.current.playing = false;
+                        if (!sys.s3.powerLost) {
+                          animStateRef.current.beltS = (animStateRef.current.beltS + 0.02 * 220) % 512;
+                        }
+                        sys.step(0.02, 0, 0, animStateRef.current.beltS);
+                        syncHudFromSystem(sys);
+                        requestRenderRef.current();
+                      }}
+                      className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                    >
+                      +1 bước
+                    </button>
+                    <button
+                      onClick={() => {
+                        const sys = ballSysRef.current;
+                        if (!sys) return;
+                        for (let i = 0; i < 3; i++) {
+                          sys.spawnBall(i % 2 === 0 ? 'orange' : 'green');
+                          for (let k = 0; k < 60; k++) sys.step(0.02);
+                        }
+                        for (let k = 0; k < 180; k++) sys.step(0.02);
+                        setBallTest('eight');
+                        syncHudFromSystem(sys);
+                        requestRenderRef.current();
+                      }}
+                      className="rounded-md border border-teal-500 bg-teal-50 px-2.5 py-1.5 text-xs font-medium text-teal-900 hover:bg-teal-100 whitespace-nowrap"
+                    >
+                      Nạp thử 3
+                    </button>
+                    <button
+                      onClick={() => {
                         ballSysRef.current?.spawnBall('orange');
                         setBallTest('single');
                         setPlaying(true);
@@ -1077,7 +1140,7 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
                     </button>
                     <button
                       onClick={() => {
-                        if (chuteAngle > 0) setChuteAngle(-19);
+                        if (chuteAngle > -2) setChuteAngle(-19);
                         setDischargeTick((t) => t + 1);
                       }}
                       className="rounded-md border border-emerald-400 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100 whitespace-nowrap"
@@ -1086,10 +1149,33 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
                     </button>
                     <button
                       onClick={() => {
+                        const next = !powerLost;
+                        setPowerLost(next);
+                        if (ballSysRef.current) {
+                          ballSysRef.current.setPowerLoss(next);
+                          syncHudFromSystem(ballSysRef.current);
+                        }
+                        requestRenderRef.current();
+                      }}
+                      className={`rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                        powerLost
+                          ? 'border-red-500 bg-red-100 text-red-900'
+                          : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      {powerLost ? 'Có điện lại' : 'Mất điện'}
+                    </button>
+                    <button
+                      onClick={() => {
                         ballSysRef.current?.reset();
+                        setPowerLost(false);
+                        pendingDischargeRef.current = false;
                         spawnQueueRef.current = 0;
                         setHudStats({
+                          accepted: 0,
                           stored: 0,
+                          returned: 0,
+                          balanced: true,
                           rejected: 0,
                           s3Step: 'SAFE_IDLE',
                           rearClosed: true,
@@ -1162,6 +1248,18 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
                   className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
                 >
                   Trên
+                </button>
+                <button
+                  onClick={() => goToPreset('repoBottom')}
+                  className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                >
+                  Đáy
+                </button>
+                <button
+                  onClick={() => goToPreset('topArrows')}
+                  className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                >
+                  Trên 1→8
                 </button>
                 <button
                   onClick={() => goToPreset('repoIso')}
