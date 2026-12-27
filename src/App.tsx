@@ -19,7 +19,7 @@ const NAV_TABS: { id: TabId; label: string }[] = [
 ];
 
 export default function App() {
-  const [tab, setTab] = useState<TabId>('f1');
+  const [tab, setTab] = useState<TabId>('studio');
   const [reportOpen, setReportOpen] = useState(false);
 
   return (
@@ -28,7 +28,7 @@ export default function App() {
       <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-slate-300 bg-white px-4 sm:gap-8 sm:px-6">
         {/* Zone 1: single-element brand wordmark */}
         <button
-          onClick={() => setTab('f1')}
+          onClick={() => setTab('studio')}
           className="text-base font-bold tracking-tight text-[#0F172A] whitespace-nowrap shrink-0"
         >
           ThingBot HG-1

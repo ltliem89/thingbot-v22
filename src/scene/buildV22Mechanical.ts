@@ -52,6 +52,7 @@ export interface V22MechHandle {
   setXRayMode: (enabled: boolean) => void;
   setShowTrajectory: (show: boolean) => void;
   setShowCollisions: (show: boolean) => void;
+  setF1HostMode: (enabled: boolean) => void;
   dispose: () => void;
 }
 
@@ -1171,7 +1172,8 @@ export function buildV22MechanicalRobot(): V22MechHandle {
   addBox(gFlag, 14, 286, 22, -104, 188, -10, matFrame);
   addBearingWithHousing(gFlag, -104, 330, -10, false);
   const s4Y = 258.07;
-  addBox(gFlag, 24, 42, 42, -96, s4Y, -10, matServoBlk);
+  const legacyS4Box = addBox(gFlag, 24, 42, 42, -96, s4Y, -10, matServoBlk);
+  legacyS4Box.name = 'legacy_s4_servo';
   const p20S4 = new THREE.Mesh(track(createToothedWheel(20, rp20, 6, 1.4, 2.6)), matAlu);
   p20S4.position.set(-116, s4Y, -10);
   const p30S4 = new THREE.Mesh(track(createToothedWheel(30, pulleyPitchRadius(30), 6, 1.4, 2.6)), matAlu);
@@ -1198,7 +1200,8 @@ export function buildV22MechanicalRobot(): V22MechHandle {
 
   const flagHead = new THREE.Group();
   addBox(flagHead, 30, 26, 26, 0, 0, 6, matFrame);
-  addBox(flagHead, 16, 24, 22, 18, 2, 4, matServoBlu);
+  const legacyS2Box = addBox(flagHead, 16, 24, 22, 18, 2, 4, matServoBlu);
+  legacyS2Box.name = 'legacy_s2_servo';
   const pole = new THREE.Mesh(track(new THREE.CylinderGeometry(4, 4, 135, 14)), matAlu);
   pole.position.set(0, 68, 12);
   flagHead.add(pole);
@@ -1218,15 +1221,16 @@ export function buildV22MechanicalRobot(): V22MechHandle {
   addBox(gClimb, 64, 8, 36, 0, 22, -124, matFrame);
 
   const m4Y = 60.374;
-  addBox(gClimb, 44, 30, 70, 16, m4Y, -98, matYellowTT);
+  const legacyM4Box = addBox(gClimb, 44, 30, 70, 16, m4Y, -98, matYellowTT);
+  legacyM4Box.name = 'legacy_m4_motor';
   const drshY = 115;
   const drshZ = -98;
    // Relocate winch drum reel groove, pulleys, and 2-fall cable to X=-20, Z=-106 (+9.7 mm clear of crest ball!)
   addCylX(gClimb, 2.5, 106, 14, drshY, drshZ, matSteel, 16);
-  addBearingWithHousing(gClimb, -28, drshY, drshZ, false);
-  addBearingWithHousing(gClimb, 42, drshY, drshZ, false);
-  addBox(gClimb, 6, 70, 22, -28, 82, drshZ, matFrame);
-  addBox(gClimb, 6, 70, 22, 42, 82, drshZ, matFrame);
+  const legacyWinchBrgL = addBearingWithHousing(gClimb, -28, drshY, drshZ, false);
+  const legacyWinchBrgR = addBearingWithHousing(gClimb, 42, drshY, drshZ, false);
+  const legacyWinchPostL = addBox(gClimb, 6, 70, 22, -28, 82, drshZ, matFrame);
+  const legacyWinchPostR = addBox(gClimb, 6, 70, 22, 42, 82, drshZ, matFrame);
   const winchDrum = new THREE.Mesh(track(new THREE.CylinderGeometry(15, 15, 36, 24)), matBrass);
   winchDrum.rotation.z = Math.PI / 2;
   winchDrum.position.set(-6, drshY, drshZ);
@@ -1248,7 +1252,8 @@ export function buildV22MechanicalRobot(): V22MechHandle {
   gClimb.add(ratchetWheel);
   addBox(gClimb, 5, 16, 12, 28, drshY + 21, drshZ - 8, matRedLock);
   addBox(gClimb, 5, 16, 12, 28, drshY + 18, drshZ + 12, matRedLock);
-  addBox(gClimb, 22, 34, 34, 62, 146, -68, matServoBlk);
+  const legacyS5Box = addBox(gClimb, 22, 34, 34, 62, 146, -68, matServoBlk);
+  legacyS5Box.name = 'legacy_s5_servo';
 
   const mastUpper = new THREE.Group();
   addBox(mastUpper, 15, 360, 15, 0, 260, -124, matSteel);
@@ -1508,6 +1513,33 @@ export function buildV22MechanicalRobot(): V22MechHandle {
     }
   };
 
+  const f1HiddenLegacy = [
+    legacyS4Box,
+    legacyS2Box,
+    legacyM4Box,
+    legacyWinchBrgL,
+    legacyWinchBrgR,
+    legacyWinchPostL,
+    legacyWinchPostR,
+    legacyS5Box,
+  ];
+  const setF1HostMode = (enabled: boolean) => {
+    gDrive.visible = !enabled;
+    gIntake.visible = !enabled;
+    gHopper.visible = !enabled;
+    gChute.visible = !enabled;
+    gBallTest.visible = !enabled;
+    if (enabled) {
+      gTrajectory.visible = false;
+      gCollisions.visible = false;
+      gSpaceAudit.visible = false;
+      gKeepout.visible = false;
+    }
+    for (const o of f1HiddenLegacy) {
+      o.visible = !enabled;
+    }
+  };
+
   return {
     root,
     applyKinematics,
@@ -1534,6 +1566,7 @@ export function buildV22MechanicalRobot(): V22MechHandle {
     setShowCollisions: (show) => {
       gCollisions.visible = show;
     },
+    setF1HostMode,
     dispose: () => disposables.forEach((d) => d.dispose()),
   };
 }

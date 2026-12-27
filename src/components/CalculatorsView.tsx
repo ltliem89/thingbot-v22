@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { BOM_MISMATCHES } from '../data/p17dData';
+import { M3Shopee3DPanel } from './M3Shopee3DPanel';
 
 function gt2Length(z1: number, z2: number, C: number, p = 2): number {
   const D1 = (z1 * p) / Math.PI;
@@ -19,6 +20,9 @@ function solveCenterDistance(z1: number, z2: number, L: number, p = 2): number {
 }
 
 const GT2_PRESETS = [
+  { label: 'M3 Shopee · 36:36 đai 610', z1: 36, z2: 36, L: 610, note: 'C = 269,0 mm (Shopee 971933543/42029469519)' },
+  { label: 'F1 đối chứng · 36:36 đai 672', z1: 36, z2: 36, L: 672, note: 'C = 300,0 mm (12 cánh @56 mm)' },
+  { label: 'Con lăn F1 · 16:40 đai 290', z1: 16, z2: 40, L: 290, note: 'C = 116,75 mm (tỷ số 1:2,5)' },
   { label: 'M3 · 48:20 đai 190', z1: 48, z2: 20, L: 190, note: 'Doc: C = 60,34 mm' },
   { label: 'Băng · 36:36 đai 512', z1: 36, z2: 36, L: 512, note: 'Doc: C = 220,0 mm (đúng pha 8 cánh)' },
   { label: 'Jack · 20:20 đai 200', z1: 20, z2: 20, L: 200, note: 'Thay m0,6 · thiếu trong W09 #19' },
@@ -78,6 +82,9 @@ export function CalculatorsView() {
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-8 space-y-10">
+      {/* Section 0: 3D M3 Shopee GT2 610×6 (C269) vs F1 672 (C300) */}
+      <M3Shopee3DPanel />
+
       {/* Section 1: W04 / W05 GT2 Calculator */}
       <section className="space-y-4">
         <div>

@@ -31,17 +31,42 @@ import {
 } from '../scene/buildV22Mechanical';
 import { PhysicalBallSystem, S3CycleStep } from '../domain/ballSystemR2';
 import { P02_CONVEYOR_SPEC } from '../domain/intakePhysics';
+import {
+  computeF1Frame,
+  F1_AUTO_TOTAL_DURATION,
+  F1_LOAD_COMPLETE_TIME,
+  F1_S3_CYCLE_DUR,
+  type F1FrameState,
+  type F1Mode,
+} from '../domain/f1Kinematics';
+import {
+  runF1CollisionAudit,
+  type F1CollisionAuditReport,
+} from '../domain/f1CollisionAudit';
+import {
+  buildF1FullRobot,
+  type F1FullRobotHandle,
+} from '../scene/buildF1FullRobot';
+import { F1_MOUNT_META, type F1MountId } from '../scene/f1Mounts';
 
-type ViewMode = 'v22clean' | 'partial16' | 'coupon' | 'envelope';
+type ViewMode = 'f1full' | 'v22clean' | 'partial16' | 'coupon' | 'envelope';
 
 interface Viewport3DProps {
   className?: string;
 }
 
+const F1_MOUNT_ORDER: F1MountId[] = ['M1', 'M2', 'M3', 'M4', 'S1', 'S2', 'S3', 'S4', 'S5'];
+
 const CAMERA_PRESETS: Record<
   string,
   { pos: [number, number, number]; target: [number, number, number] }
 > = {
+  f1Overview: { pos: [490, 355, 620], target: [20, 185, 85] },
+  f1Top: { pos: [20, 760, 110], target: [20, 160, 95] },
+  f1Side: { pos: [660, 215, 70], target: [0, 195, 70] },
+  f1Intake: { pos: [215, 115, 310], target: [-10, 52, 82] },
+  f1Handover: { pos: [195, 425, 185], target: [-10, 352, 52] },
+  f1Exit: { pos: [315, 305, 325], target: [100, 265, 155] },
   repoIso: { pos: [430, 340, 520], target: [0, 185, -10] },
   repoFront: { pos: [0, 210, 620], target: [0, 185, -10] },
   repoSide: { pos: [620, 210, -10], target: [0, 185, -10] },
@@ -61,13 +86,37 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
   const handlesRef = useRef<SceneHandles | null>(null);
   const partial16Ref = useRef<Partial16Handle | null>(null);
   const v22Ref = useRef<V22MechHandle | null>(null);
+  const f1Ref = useRef<F1FullRobotHandle | null>(null);
   const requestRenderRef = useRef<() => void>(() => {});
   const cameraGoalRef = useRef<{
     pos: THREE.Vector3;
     target: THREE.Vector3;
   } | null>(null);
 
-  const [mode, setMode] = useState<ViewMode>('v22clean');
+  const [mode, setMode] = useState<ViewMode>('f1full');
+  const [f1Mode, setF1Mode] = useState<F1Mode>('auto');
+  const [f1Speed, setF1Speed] = useState<number>(1);
+  const [f1Stowed, setF1Stowed] = useState(false);
+  const [f1Hud, setF1Hud] = useState<F1FrameState>(() => computeF1Frame(0, 'auto'));
+  const [activeMount, setActiveMount] = useState<F1MountId | null>(null);
+  const [auditReport, setAuditReport] = useState<F1CollisionAuditReport | null>(null);
+  const [showAuditDetails, setShowAuditDetails] = useState(false);
+  const [openMenu, setOpenMenu] = useState<'none' | 'views' | 'mounts'>('none');
+  const f1CameraRef = useRef<{
+    camera: THREE.PerspectiveCamera;
+    controls: OrbitControls;
+    mount: HTMLDivElement;
+  } | null>(null);
+  const f1LastPresetRef = useRef<'f1Overview' | 'f1Top' | 'f1Side' | 'f1Intake' | 'f1Handover' | 'f1Exit' | 'custom'>('f1Overview');
+  const f1SimRef = useRef({
+    t: 0,
+    mode: 'auto' as F1Mode,
+    speed: 1,
+    manualReleaseTimes: [] as number[],
+    lastUiPush: 0,
+    wheelAngle: 0,
+    chuteStowed: false,
+  });
   const [plate, setPlate] = useState<PlateId>(1);
   const [showDefects, setShowDefects] = useState(true);
   const [showOpenBudget, setShowOpenBudget] = useState(false);
@@ -156,7 +205,7 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
     ballTestMode: BallTestMode;
     ballTestTime: number;
   }>({
-    mode: 'v22clean',
+    mode: 'f1full',
     playing: true,
     explode: 0,
     explodeTarget: 0,
@@ -202,18 +251,34 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
       });
     }
     const v22 = v22Ref.current;
+    const f1 = f1Ref.current;
     if (v22) {
-      v22.root.visible = mode === 'v22clean';
+      const isF1 = mode === 'f1full';
+      v22.root.visible = mode === 'v22clean' || isF1;
+      v22.setF1HostMode(isF1);
       v22.setShowShell(showShell);
       v22.setShowField(showField);
       v22.setShowEnvelope(showRepoEnv);
-      v22.setShowKeepout(showKeepout);
-      v22.setCutawayMode(cutaway);
-      v22.setShowSpaceAudit(showSpaceAudit);
       v22.setXRayMode(xRayMode);
-      v22.setShowTrajectory(showTrajectory);
-      v22.setShowCollisions(showCollisions);
+      if (!isF1) {
+        v22.setShowKeepout(showKeepout);
+        v22.setCutawayMode(cutaway);
+        v22.setShowSpaceAudit(showSpaceAudit);
+        v22.setShowTrajectory(showTrajectory);
+        v22.setShowCollisions(showCollisions);
+      }
     }
+    if (f1) {
+      const isF1 = mode === 'f1full';
+      f1.robotGroup.visible = isF1;
+      f1.trayGroup.visible = isF1;
+      f1.ballsGroup.visible = isF1;
+      f1.setXRay(xRayMode);
+      f1.setChuteStowed(f1Stowed);
+    }
+    f1SimRef.current.mode = f1Mode;
+    f1SimRef.current.speed = f1Speed;
+    f1SimRef.current.chuteStowed = f1Stowed;
     const p16 = partial16Ref.current;
     if (p16) {
       p16.root.visible = mode === 'partial16';
@@ -249,6 +314,9 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
     showShell,
     showField,
     showRepoEnv,
+    f1Mode,
+    f1Speed,
+    f1Stowed,
   ]);
 
   useEffect(() => {
@@ -285,12 +353,165 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
     });
   };
 
+  const computeFittedPose = (
+    key: keyof typeof CAMERA_PRESETS,
+    cam: THREE.PerspectiveCamera
+  ): { pos: [number, number, number]; target: [number, number, number] } => {
+    const aspect = cam.aspect || 900 / 680;
+    const vFov = (cam.fov * Math.PI) / 180;
+    const tanV = Math.tan(vFov / 2);
+    const tanH = tanV * aspect;
+
+    // Fit box corners with safe margins for top badge + compact bottom dock at 900×680!
+    const fitBox = (
+      min: [number, number, number],
+      max: [number, number, number],
+      dir: [number, number, number],
+      fillX: number,
+      fillY: number,
+      targetShiftY = 0
+    ): { pos: [number, number, number]; target: [number, number, number] } => {
+      const center = new THREE.Vector3(
+        (min[0] + max[0]) / 2,
+        (min[1] + max[1]) / 2 + targetShiftY,
+        (min[2] + max[2]) / 2
+      );
+      const fwd = new THREE.Vector3(...dir).normalize(); // vector from target -> camera
+      const worldUp = Math.abs(fwd.y) > 0.96 ? new THREE.Vector3(0, 0, -1) : new THREE.Vector3(0, 1, 0);
+      const right = new THREE.Vector3().crossVectors(worldUp, fwd).normalize();
+      const up = new THREE.Vector3().crossVectors(fwd, right).normalize();
+
+      const corners: THREE.Vector3[] = [];
+      for (const x of [min[0], max[0]]) {
+        for (const y of [min[1], max[1]]) {
+          for (const z of [min[2], max[2]]) {
+            corners.push(new THREE.Vector3(x, y, z).sub(center));
+          }
+        }
+      }
+      let dist = 120;
+      for (const c of corners) {
+        const px = Math.abs(c.dot(right));
+        const py = Math.abs(c.dot(up));
+        const pz = c.dot(fwd);
+        dist = Math.max(dist, px / (tanH * fillX) + pz, py / (tanV * fillY) + pz);
+      }
+      const pos = center.clone().addScaledVector(fwd, dist);
+      return { pos: [pos.x, pos.y, pos.z], target: [center.x, center.y, center.z] };
+    };
+
+    if (key === 'f1Overview') {
+      // Bao trọn từ bánh Y=0, miệng thu, đỉnh cột Y=454 tới khay nhận Z=422, hơi nâng target để tránh thanh đáy
+      return fitBox([-148, 0, -150], [174, 454, 422], [0.76, 0.44, 0.8], 0.82, 0.68, -28);
+    }
+    if (key === 'f1Top') {
+      // Đỉnh nhìn rõ TOÀN BỘ máng U (kể cả nửa vòng sau R60), cầu đỉnh, miệng thu & cả 9 bóng không bị che
+      return fitBox([-92, 20, -122], [152, 395, 148], [0, 1, 0.04], 0.80, 0.64, 0);
+    }
+    if (key === 'f1Side') {
+      return fitBox([-148, 0, -150], [148, 454, 422], [1, 0.08, 0], 0.82, 0.72, -18);
+    }
+    return CAMERA_PRESETS[key];
+  };
+
   const goToPreset = (key: keyof typeof CAMERA_PRESETS) => {
-    const p = CAMERA_PRESETS[key];
+    const fc = f1CameraRef.current;
+    const p = fc ? computeFittedPose(key, fc.camera) : CAMERA_PRESETS[key];
+    if (
+      key === 'f1Overview' ||
+      key === 'f1Top' ||
+      key === 'f1Side' ||
+      key === 'f1Intake' ||
+      key === 'f1Handover' ||
+      key === 'f1Exit'
+    ) {
+      f1LastPresetRef.current = key;
+    } else {
+      f1LastPresetRef.current = 'custom';
+    }
     cameraGoalRef.current = {
       pos: new THREE.Vector3(...p.pos),
       target: new THREE.Vector3(...p.target),
     };
+    requestRenderRef.current();
+  };
+
+  const focusMount = (id: F1MountId) => {
+    setActiveMount(id);
+    f1LastPresetRef.current = 'custom';
+    const meta = F1_MOUNT_META[id];
+    const [fx, fy, fz] = meta.defaultFocus;
+    const [ox, oy, oz] = meta.cameraOffset;
+    cameraGoalRef.current = {
+      pos: new THREE.Vector3(fx + ox, fy + oy, fz + oz),
+      target: new THREE.Vector3(fx, fy, fz),
+    };
+    requestRenderRef.current();
+  };
+
+  const rerunAudit = () => {
+    const v22 = v22Ref.current;
+    const f1 = f1Ref.current;
+    if (!v22 || !f1) return;
+    const prevStow = f1SimRef.current.chuteStowed;
+    v22.setF1HostMode(true);
+    v22.applyKinematics({
+      playing: false,
+      beltS: 0,
+      driveSpeed: 0,
+      turnRate: 0,
+      casterYawRad: 0,
+      chuteAngleDeg: 82,
+      flagArmDeg: 0,
+      mastExtMm: 0,
+      dischargePhase: 0,
+      explode: 0,
+      wheelAngleL: 0,
+      wheelAngleR: 0,
+    });
+    // Dùng ĐÚNG CÙNG phép quét dày ≥1000 mẫu đều + mốc đổi trạng thái như lúc load!
+    const report = runF1CollisionAudit(v22.root, f1);
+    f1.setChuteStowed(prevStow);
+    setAuditReport(report);
+    setShowAuditDetails(true);
+    requestRenderRef.current();
+  };
+
+  const handleF1Restart = () => {
+    f1SimRef.current.mode = 'auto';
+    f1SimRef.current.manualReleaseTimes = [];
+    f1SimRef.current.t = 0;
+    setF1Mode('auto');
+    setF1Stowed(false);
+    setPlaying(true);
+    setF1Hud(computeF1Frame(0, 'auto'));
+    requestRenderRef.current();
+  };
+
+  const handleF1LoadHold = () => {
+    f1SimRef.current.mode = 'load_hold';
+    f1SimRef.current.manualReleaseTimes = [];
+    f1SimRef.current.t = 0;
+    setF1Mode('load_hold');
+    setF1Stowed(false);
+    setPlaying(true);
+    setF1Hud(computeF1Frame(0, 'load_hold'));
+    requestRenderRef.current();
+  };
+
+  const handleF1DischargeOne = () => {
+    f1SimRef.current.mode = 'load_hold';
+    setF1Mode('load_hold');
+    setF1Stowed(false);
+    const curT = f1SimRef.current.t;
+    const baseT = Math.max(curT, F1_LOAD_COMPLETE_TIME);
+    const rel = f1SimRef.current.manualReleaseTimes;
+    if (rel.length >= 9) return;
+    const lastStart = rel.length > 0 ? rel[rel.length - 1] : -Infinity;
+    const nextStart = Math.max(baseT, lastStart + F1_S3_CYCLE_DUR);
+    f1SimRef.current.manualReleaseTimes = [...rel, nextStart];
+    f1SimRef.current.t = baseT;
+    setPlaying(true);
     requestRenderRef.current();
   };
 
@@ -315,7 +536,7 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
     const width = mount.clientWidth || 1280;
     const height = mount.clientHeight || 720;
     const camera = new THREE.PerspectiveCamera(42, width / height, 2, 8000);
-    camera.position.set(...CAMERA_PRESETS.repoIso.pos);
+    camera.position.set(...CAMERA_PRESETS.f1Overview.pos);
 
     const renderer = new THREE.WebGLRenderer({
       antialias: !isSoftwareGl,
@@ -367,15 +588,46 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
     handles.envelopeGroup.visible = false;
     handlesRef.current = handles;
 
-    // Build clean, physically connected HG-1 V22 mechanical assembly (DEFAULT!)
+    // Build clean, physically connected HG-1 V22 mechanical assembly (shared host for F1 toàn xe!)
     const v22 = buildV22MechanicalRobot();
-    v22.root.visible = animStateRef.current.mode === 'v22clean';
-    v22.setShowKeepout(animStateRef.current.showKeepout);
+    const isInitialF1 = animStateRef.current.mode === 'f1full';
+    v22.root.visible = animStateRef.current.mode === 'v22clean' || isInitialF1;
+    v22.setF1HostMode(isInitialF1);
+    v22.setShowKeepout(!isInitialF1 && animStateRef.current.showKeepout);
+    v22.applyKinematics({
+      playing: false,
+      beltS: 0,
+      driveSpeed: 0,
+      turnRate: 0,
+      casterYawRad: 0,
+      chuteAngleDeg: 82,
+      flagArmDeg: 0,
+      mastExtMm: 0,
+      dischargePhase: 0,
+      explode: 0,
+      wheelAngleL: 0,
+      wheelAngleR: 0,
+    });
     scene.add(v22.root);
     v22Ref.current = v22;
 
+    // Build F1 toàn xe 9-ball assembly + all 9 bolted mounts (M1–M4, S1–S5) in the exact same mm scene!
+    const f1 = buildF1FullRobot();
+    f1.robotGroup.visible = isInitialF1;
+    f1.trayGroup.visible = isInitialF1;
+    f1.ballsGroup.visible = isInitialF1;
+    f1.applyFrame(computeF1Frame(0, 'auto'), 0);
+    scene.add(f1.robotGroup, f1.trayGroup, f1.ballsGroup);
+    f1Ref.current = f1;
+
+    // Run real dense world-transform collision audit (≥1000 uniform + transition timestamps) on load!
+    setAuditReport(runF1CollisionAudit(v22.root, f1));
+
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(...CAMERA_PRESETS.repoIso.target);
+    const initialPose = computeFittedPose('f1Overview', camera);
+    camera.position.set(...initialPose.pos);
+    controls.target.set(...initialPose.target);
+    f1CameraRef.current = { camera, controls, mount };
     controls.enableDamping = !isSoftwareGl;
     controls.dampingFactor = 0.08;
     controls.minDistance = 85;
@@ -509,6 +761,30 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
             cameraGoalRef.current = null;
           } else {
             animating = true;
+          }
+        }
+
+        // Smooth kinematics for F1 toàn xe 9-ball assembly inside real V22 robot
+        const f1 = f1Ref.current;
+        if (f1 && a.mode === 'f1full') {
+          const fs = f1SimRef.current;
+          if (a.playing && !isSoftwareGl) {
+            fs.t += dt * fs.speed;
+            fs.wheelAngle += dt * fs.speed * 4.5;
+            if (fs.mode === 'auto' && fs.t > F1_AUTO_TOTAL_DURATION + 1.2) {
+              fs.t = 0; // tự lặp chu trình đầy đủ
+            }
+            animating = true;
+          }
+          const st = computeF1Frame(
+            fs.t,
+            fs.mode,
+            fs.mode === 'load_hold' ? fs.manualReleaseTimes : undefined
+          );
+          f1.applyFrame(st, fs.wheelAngle);
+          if (now - fs.lastUiPush > 80 || isSoftwareGl) {
+            fs.lastUiPush = now;
+            setF1Hud(st);
           }
         }
 
@@ -684,6 +960,7 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
     const onControlsChange = () => requestRender();
     const onControlsStart = () => {
       cameraGoalRef.current = null;
+      f1LastPresetRef.current = 'custom';
     };
     controls.addEventListener('change', onControlsChange);
     controls.addEventListener('start', onControlsStart);
@@ -706,6 +983,19 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
         renderer.setSize(w, h);
+        // Fit lại góc nhìn chuẩn khi resize nếu đang ở preset F1
+        if (
+          animStateRef.current.mode === 'f1full' &&
+          f1LastPresetRef.current !== 'custom' &&
+          (f1LastPresetRef.current === 'f1Overview' ||
+            f1LastPresetRef.current === 'f1Top' ||
+            f1LastPresetRef.current === 'f1Side')
+        ) {
+          const fitted = computeFittedPose(f1LastPresetRef.current, camera);
+          camera.position.set(...fitted.pos);
+          controls.target.set(...fitted.target);
+          cameraGoalRef.current = null;
+        }
         requestRender();
       }
     });
@@ -727,6 +1017,7 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
       controls.dispose();
       handles.dispose();
       v22Ref.current?.dispose();
+      f1Ref.current?.dispose();
       partial16Ref.current?.dispose();
       envTex.dispose();
       renderer.dispose();
@@ -742,36 +1033,181 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
       <div ref={mountRef} className="w-full h-full" />
 
       {/* Minimal top-left spec badge (zero backdrop-filter, zero pills) */}
-      <div className="pointer-events-none absolute top-4 left-4 z-10 rounded-lg border border-slate-300/90 bg-[#F8FAFC]/95 px-3.5 py-2.5 text-[#0F172A] shadow-sm">
+      <div className="pointer-events-none absolute top-3 left-3 z-10 max-w-[330px] rounded-lg border border-slate-300/90 bg-[#F8FAFC]/95 px-3 py-2 text-[#0F172A] shadow-sm">
         <div className="text-xs font-semibold tracking-tight">
-          {mode === 'v22clean'
-            ? `HG-1 V22 · Hốc bánh ±122 & Đường bóng Pure-U 1 dòng${
-                cutaway === 'longitudinal'
-                  ? ' · Cắt dọc'
-                  : cutaway === 'transverse'
-                    ? ' · Cắt ngang'
-                    : ''
-              }${xRayMode ? ' · Xuyên thân' : ''}${powerLost ? ' · MẤT ĐIỆN' : ''}`
-            : mode === 'partial16'
-              ? `Mô hình gốc repo (partial-16 · ${repoPartsCount || 345} chi tiết)`
-              : mode === 'coupon'
-                ? `Coupon P17-E · Mặt ${plate} / 3 (256 × 256 mm)`
-                : 'Mockup Bao hình P17-D · Không phải STL 362 chi tiết'}
+          {mode === 'f1full'
+            ? `F1 toàn xe · 9 bóng trên robot thật V22${xRayMode ? ' · Xem xuyên' : ''}${f1Stowed ? ' · S1 gập' : ''}`
+            : mode === 'v22clean'
+              ? `HG-1 V22 · Hốc bánh ±122 & Đường bóng Pure-U 1 dòng${
+                  cutaway === 'longitudinal'
+                    ? ' · Cắt dọc'
+                    : cutaway === 'transverse'
+                      ? ' · Cắt ngang'
+                      : ''
+                }${xRayMode ? ' · Xuyên thân' : ''}${powerLost ? ' · MẤT ĐIỆN' : ''}`
+              : mode === 'partial16'
+                ? `Mô hình gốc repo (partial-16 · ${repoPartsCount || 345} chi tiết)`
+                : mode === 'coupon'
+                  ? `Coupon P17-E · Mặt ${plate} / 3 (256 × 256 mm)`
+                  : 'Mockup Bao hình P17-D · Không phải STL 362 chi tiết'}
         </div>
-        <div className="mt-0.5 text-[11px] text-slate-600 tabular-nums">
-          {mode === 'v22clean'
-            ? 'B=244 (279/290) · GT2-608 (C=268, 66°) · v_r/v_b=1,122× · δ=4,0 mm · Pure-U 316 mm (3,1°–26,9°) · PASS-SỐ / CHƯA THỬ VẬT LÝ'
-            : mode === 'partial16'
-              ? 'ĐỐI CHỨNG CŨ (còn FAST*, 7 cụm lơ lửng, hở DRSH 14,5 mm, cờ lật ngang)'
-              : mode === 'coupon'
-                ? plate === 1
-                  ? '14 thân · Fit caster · Vùng đỏ = biên 0,30 mm lỗi trên E07a/shim'
-                  : plate === 2
-                    ? '4 thân · E02 CAD (1 khối liền thay voxel 5 khối) · E03 · E04×2'
-                    : '4 thân · Máng dây U cong R30 (E06a–d)'
-                : 'Gập 290×454×289 mm · CG [0,19; 145,33; −27,94] · SIM_UNCALIBRATED'}
+        <div className="mt-0.5 text-[10.5px] text-slate-600 tabular-nums">
+          {mode === 'f1full'
+            ? '9 gá thực M1–M4, S1–S5 · U R60 dốc 9° · S3 1×MG90S · Khóa leo (Nước = FAIL) · Mô phỏng động học · chưa thử vật lý'
+            : mode === 'v22clean'
+              ? 'B=244 (279/290) · GT2-608 (C=268, 66°) · v_r/v_b=1,122× · δ=4,0 mm · Pure-U 316 mm (3,1°–26,9°) · PASS-SỐ / CHƯA THỬ VẬT LÝ'
+              : mode === 'partial16'
+                ? 'ĐỐI CHỨNG CŨ (còn FAST*, 7 cụm lơ lửng, hở DRSH 14,5 mm, cờ lật ngang)'
+                : mode === 'coupon'
+                  ? plate === 1
+                    ? '14 thân · Fit caster · Vùng đỏ = biên 0,30 mm lỗi trên E07a/shim'
+                    : plate === 2
+                      ? '4 thân · E02 CAD (1 khối liền thay voxel 5 khối) · E03 · E04×2'
+                      : '4 thân · Máng dây U cong R30 (E06a–d)'
+                  : 'Gập 290×454×289 mm · CG [0,19; 145,33; −27,94] · SIM_UNCALIBRATED'}
         </div>
+        {mode === 'f1full' && activeMount && (
+          <div className="mt-1.5 border-t border-slate-200 pt-1.5 text-[10.5px]">
+            <div className="font-semibold text-[#1D4ED8]">{F1_MOUNT_META[activeMount].title}</div>
+            <div className="text-slate-700 font-mono text-[9.5px]">{F1_MOUNT_META[activeMount].hardwareSpec}</div>
+            <div className="text-slate-600">{F1_MOUNT_META[activeMount].role}</div>
+          </div>
+        )}
       </div>
+
+      {/* Top-right live F1 counters & COLLAPSED-by-default real collision audit card */}
+      {mode === 'f1full' && (
+        <div className="absolute top-2.5 right-2.5 z-10 w-[262px] max-h-[60vh] overflow-y-auto rounded-lg border border-slate-300/90 bg-[#F8FAFC]/96 px-2.5 py-2 text-[10px] text-[#0F172A] shadow-sm tabular-nums">
+          <div className="flex items-center justify-between font-semibold">
+            <span>Chu trình 9 bóng</span>
+            <span className="font-mono text-[#EA580C]">
+              {f1Hud.time.toFixed(1)}s · S3 MG90S {f1Hud.s3RockerAngleDeg.toFixed(0)}°
+            </span>
+          </div>
+          <div className="mt-1 grid grid-cols-4 gap-1 text-center text-[9.5px]">
+            <div className="rounded bg-slate-100 py-0.5">
+              <div className="text-slate-500">Chứa</div>
+              <div className="font-bold text-slate-900 text-[11px]">{f1Hud.counts.inU}</div>
+            </div>
+            <div className="rounded bg-emerald-50 py-0.5">
+              <div className="text-emerald-700">Đã xả</div>
+              <div className="font-bold text-emerald-800 text-[11px]">{f1Hud.counts.discharged}</div>
+            </div>
+            <div className="rounded bg-amber-50 py-0.5">
+              <div className="text-amber-700">Còn</div>
+              <div className="font-bold text-amber-800 text-[11px]">{f1Hud.counts.remaining}</div>
+            </div>
+            <div className="rounded bg-slate-100 py-0.5">
+              <div className="text-slate-500">Chờ</div>
+              <div className="font-bold text-slate-800 text-[11px]">{f1Hud.counts.waiting}</div>
+            </div>
+          </div>
+          <div className="mt-0.5 truncate text-[9.5px] text-slate-600">{f1Hud.phaseLabel}</div>
+
+          {/* Real collision audit report (collapsed by default so canvas stays clean at 900×680) */}
+          <div className="mt-1.5 border-t border-slate-200 pt-1">
+            <div className="flex items-center justify-between gap-1">
+              <button
+                onClick={() => setShowAuditDetails((v) => !v)}
+                className="font-semibold text-slate-800 hover:text-[#1D4ED8] whitespace-nowrap"
+              >
+                Va chạm ({auditReport?.totalDynamicSamples ?? 0} mẫu) {showAuditDetails ? '▾' : '▸'}
+              </button>
+              <div className="flex items-center gap-1">
+                {auditReport && (
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${
+                      auditReport.overallStatus === 'CLASH'
+                        ? 'bg-red-100 text-red-800'
+                        : auditReport.overallStatus === 'TIGHT'
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-emerald-100 text-emerald-800'
+                    }`}
+                  >
+                    {auditReport.overallStatus === 'CLASH'
+                      ? 'VA CHẠM'
+                      : auditReport.overallStatus === 'TIGHT'
+                        ? 'KHÍT'
+                        : 'THOÁNG'}
+                  </span>
+                )}
+                <button
+                  onClick={rerunAudit}
+                  className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[9px] font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                >
+                  Quét lại
+                </button>
+              </div>
+            </div>
+            {showAuditDetails && auditReport && (
+              <div className="mt-1.5 space-y-1 text-[9.5px] text-slate-700">
+                <div className="flex justify-between">
+                  <span>Mẫu đều + mốc pha:</span>
+                  <b className="font-mono">
+                    {auditReport.uniformSampleCount}+{auditReport.transitionSampleCount} ({auditReport.totalDynamicSamples})
+                  </b>
+                </div>
+                <div className="flex justify-between">
+                  <span>Bao thu gọn (≤295×500×295):</span>
+                  <b className={auditReport.stowedBbox.withinTarget ? 'font-mono text-emerald-700' : 'font-mono text-red-700'}>
+                    {auditReport.stowedBbox.widthX}×{auditReport.stowedBbox.heightY}×{auditReport.stowedBbox.depthZ}
+                  </b>
+                </div>
+                {auditReport.worstStatic && (
+                  <div className="flex justify-between gap-2">
+                    <span className="truncate">{auditReport.worstStatic.pair}</span>
+                    <b className={auditReport.worstStatic.severity === 'clash' ? 'text-red-700 font-mono shrink-0' : 'font-mono shrink-0'}>
+                      {auditReport.worstStatic.minGapMm >= 0 ? '+' : ''}{auditReport.worstStatic.minGapMm} mm
+                    </b>
+                  </div>
+                )}
+                {auditReport.worstBallPair && (
+                  <div className="flex justify-between gap-2">
+                    <span className="truncate">{auditReport.worstBallPair.pair}</span>
+                    <b className={auditReport.worstBallPair.severity === 'clash' ? 'text-red-700 font-mono shrink-0' : auditReport.worstBallPair.severity === 'tight' ? 'text-amber-700 font-mono shrink-0' : 'font-mono shrink-0'}>
+                      {auditReport.worstBallPair.minGapMm >= 0 ? '+' : ''}{auditReport.worstBallPair.minGapMm} mm
+                    </b>
+                  </div>
+                )}
+                {auditReport.worstBallObstacle && (
+                  <div className="flex justify-between gap-2">
+                    <span className="truncate">{auditReport.worstBallObstacle.pair}</span>
+                    <b className={auditReport.worstBallObstacle.severity === 'clash' ? 'text-red-700 font-mono shrink-0' : 'font-mono shrink-0'}>
+                      {auditReport.worstBallObstacle.minGapMm >= 0 ? '+' : ''}{auditReport.worstBallObstacle.minGapMm} mm
+                    </b>
+                  </div>
+                )}
+                {auditReport.worstMovingPart && (
+                  <div className="flex justify-between gap-2">
+                    <span className="truncate">{auditReport.worstMovingPart.pair}</span>
+                    <b className={auditReport.worstMovingPart.severity === 'clash' ? 'text-red-700 font-mono shrink-0' : auditReport.worstMovingPart.severity === 'tight' ? 'text-amber-700 font-mono shrink-0' : 'font-mono shrink-0'}>
+                      {auditReport.worstMovingPart.minGapMm >= 0 ? '+' : ''}{auditReport.worstMovingPart.minGapMm} mm
+                    </b>
+                  </div>
+                )}
+                <div className="border-t border-slate-200 pt-1 text-[9px] text-slate-600 leading-snug">
+                  Con lăn phụ Ø22 (Z={auditReport.assistRollerSummary.axisZ}): trượt{' '}
+                  <b>{auditReport.assistRollerSummary.slideTravelMm} mm</b> (dùng{' '}
+                  <b>{auditReport.assistRollerSummary.maxUsedLiftMm} mm</b>), khe bóng{' '}
+                  <b className={auditReport.assistRollerSummary.minGapToBallMm < -0.5 ? 'text-red-700' : ''}>
+                    {auditReport.assistRollerSummary.minGapToBallMm >= 0 ? '+' : ''}
+                    {auditReport.assistRollerSummary.minGapToBallMm} mm
+                  </b>
+                  , khe rulo trước <b>+{auditReport.assistRollerSummary.minGapToFrontRollerMm} mm</b>.
+                </div>
+                <div className="text-[9px] text-slate-600 leading-snug">
+                  S3 MG90S chốt trước: <b>{auditReport.s3Summary.minFrontPinGapMm >= 0 ? '+' : ''}{auditReport.s3Summary.minFrontPinGapMm} mm</b>
+                  {' · '}chốt sau: <b>{auditReport.s3Summary.minRearPinGapMm >= 0 ? '+' : ''}{auditReport.s3Summary.minRearPinGapMm} mm</b>.
+                </div>
+                <div className="text-[8.5px] text-slate-500 leading-snug">
+                  Tĩnh xung đột: {auditReport.staticClashes.length} · Động xung đột: {auditReport.dynamicClashes.length} · Cảnh báo khít: {auditReport.tightWarnings.length}.{' '}
+                  {auditReport.scopeNote}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Top-right live ball system & conservation status card (V22 Pure-U) */}
       {mode === 'v22clean' && (
@@ -876,8 +1312,8 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
       )}
 
       {/* Unified collapsible bottom control dock */}
-      <div className="absolute bottom-5 left-1/2 z-10 -translate-x-1/2 max-w-[min(960px,95vw)] flex flex-col items-center">
-        <div className="mb-1.5 flex items-center gap-1.5">
+      <div className="absolute bottom-2.5 left-1/2 z-10 -translate-x-1/2 max-w-[min(960px,97vw)] flex flex-col items-center">
+        <div className="mb-1 flex items-center gap-1.5">
           {dockOpen && (mode === 'v22clean' || mode === 'partial16') && (
             <button
               onClick={() => setShowMechanisms((v) => !v)}
@@ -979,76 +1415,122 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
         )}
 
         {dockOpen && (
-          <div className="flex flex-wrap items-center justify-center gap-2 rounded-xl border border-slate-300 bg-[#F8FAFC]/96 px-3 py-2 shadow-md">
-            {/* Mode Switch */}
-            <div className="flex items-center rounded-lg bg-slate-200/80 p-0.5">
-              <button
-                onClick={() => {
-                  setMode('v22clean');
-                  setFlagArm(0);
-                  goToPreset('repoIso');
-                }}
-                className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                  mode === 'v22clean'
-                    ? 'bg-white text-[#1D4ED8] shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                V22 Sạch
-              </button>
-              <button
-                onClick={() => {
-                  setMode('partial16');
-                  setFlagArm(-90);
-                  goToPreset('repoIso');
-                }}
-                className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                  mode === 'partial16'
-                    ? 'bg-white text-[#0F172A] shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Repo cũ (345)
-              </button>
-              <button
-                onClick={() => {
-                  setMode('coupon');
-                  goToPreset('couponIso');
-                }}
-                className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                  mode === 'coupon'
-                    ? 'bg-white text-[#0F172A] shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Coupon P17-E
-              </button>
-              <button
-                onClick={() => {
-                  setMode('envelope');
-                  goToPreset('envelopeIso');
-                }}
-                className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                  mode === 'envelope'
-                    ? 'bg-white text-[#0F172A] shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Bao P17-D
-              </button>
-            </div>
-
-            <div className="h-5 w-px bg-slate-300" />
-
-            {mode === 'v22clean' || mode === 'partial16' ? (
-              <>
+          <div className="flex flex-col items-center gap-1 rounded-xl border border-slate-300 bg-[#F8FAFC]/96 px-2.5 py-1.5 shadow-md">
+            {/* Row 1: Mode Switch + (for F1 toàn xe) Góc nhìn & Gá M1–S5 menu triggers */}
+            <div className="flex flex-wrap items-center justify-center gap-1">
+              <div className="flex items-center rounded-lg bg-slate-200/80 p-0.5">
                 <button
-                  onClick={() => setPlaying((v) => !v)}
-                  className="flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 whitespace-nowrap"
+                  onClick={() => {
+                    setMode('f1full');
+                    setActiveMount(null);
+                    setOpenMenu('none');
+                    goToPreset('f1Overview');
+                  }}
+                  className={`rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors whitespace-nowrap ${
+                    mode === 'f1full'
+                      ? 'bg-[#EA580C] text-white shadow-sm'
+                      : 'text-slate-700 hover:text-slate-900'
+                  }`}
                 >
-                  {playing ? <Pause size={12} /> : <Play size={12} />}
-                  {playing ? 'Dừng' : 'Chạy'}
+                  F1 toàn xe
                 </button>
+                <button
+                  onClick={() => {
+                    setMode('v22clean');
+                    setOpenMenu('none');
+                    setFlagArm(0);
+                    goToPreset('repoIso');
+                  }}
+                  className={`rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors whitespace-nowrap ${
+                    mode === 'v22clean'
+                      ? 'bg-white text-[#1D4ED8] shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  V22 cũ (8 bóng)
+                </button>
+                <button
+                  onClick={() => {
+                    setMode('partial16');
+                    setOpenMenu('none');
+                    setFlagArm(-90);
+                    goToPreset('repoIso');
+                  }}
+                  className={`rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors whitespace-nowrap ${
+                    mode === 'partial16'
+                      ? 'bg-white text-[#0F172A] shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Repo cũ (345)
+                </button>
+                <button
+                  onClick={() => {
+                    setMode('coupon');
+                    setOpenMenu('none');
+                    goToPreset('couponIso');
+                  }}
+                  className={`rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors whitespace-nowrap ${
+                    mode === 'coupon'
+                      ? 'bg-white text-[#0F172A] shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Coupon P17-E
+                </button>
+                <button
+                  onClick={() => {
+                    setMode('envelope');
+                    setOpenMenu('none');
+                    goToPreset('envelopeIso');
+                  }}
+                  className={`rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors whitespace-nowrap ${
+                    mode === 'envelope'
+                      ? 'bg-white text-[#0F172A] shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Bao P17-D
+                </button>
+              </div>
+
+              {mode === 'f1full' && (
+                <>
+                  <div className="h-4 w-px bg-slate-300" />
+                  <button
+                    onClick={() => setOpenMenu((m) => (m === 'views' ? 'none' : 'views'))}
+                    className={`flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${
+                      openMenu === 'views'
+                        ? 'border-[#1D4ED8] bg-blue-50 text-blue-900'
+                        : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    Góc nhìn {openMenu === 'views' ? '▴' : '▾'}
+                  </button>
+                  <button
+                    onClick={() => setOpenMenu((m) => (m === 'mounts' ? 'none' : 'mounts'))}
+                    className={`flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${
+                      openMenu === 'mounts' || activeMount
+                        ? 'border-[#1D4ED8] bg-blue-50 text-blue-900'
+                        : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    {activeMount ? `Gá ${activeMount}` : 'Gá M1–S5'} {openMenu === 'mounts' ? '▴' : '▾'}
+                  </button>
+                </>
+              )}
+
+              {mode !== 'f1full' && <div className="h-5 w-px bg-slate-300" />}
+
+              {mode === 'f1full' ? null : mode === 'v22clean' || mode === 'partial16' ? (
+                <>
+                  <button
+                    onClick={() => setPlaying((v) => !v)}
+                    className="flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 whitespace-nowrap"
+                  >
+                    {playing ? <Pause size={12} /> : <Play size={12} />}
+                    {playing ? 'Dừng' : 'Chạy'}
+                  </button>
                 {mode === 'v22clean' && (
                   <>
                     <button
@@ -1381,6 +1863,120 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
                   <RotateCcw size={12} /> ISO
                 </button>
               </>
+              )}
+            </div>
+
+            {/* Row 2 (for F1 toàn xe): Compact single-line playback & tools */}
+            {mode === 'f1full' && (
+              <div className="flex flex-wrap items-center justify-center gap-1">
+                <button
+                  onClick={handleF1Restart}
+                  className="flex items-center gap-1 rounded-md border border-orange-500 bg-orange-50 px-2 py-0.5 text-[11px] font-medium text-orange-900 hover:bg-orange-100 whitespace-nowrap"
+                >
+                  <RotateCcw size={11} /> Chạy lại
+                </button>
+                <button
+                  onClick={() => setPlaying((v) => !v)}
+                  className="flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-800 hover:bg-slate-50 whitespace-nowrap"
+                >
+                  {playing ? <Pause size={11} /> : <Play size={11} />}
+                  {playing ? 'Dừng' : 'Tiếp tục'}
+                </button>
+                <button
+                  onClick={handleF1LoadHold}
+                  className={`rounded-md border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${
+                    f1Mode === 'load_hold'
+                      ? 'border-blue-500 bg-blue-50 text-blue-900'
+                      : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  Nạp 9 chờ
+                </button>
+                <button
+                  onClick={handleF1DischargeOne}
+                  disabled={f1Hud.counts.discharged >= 9}
+                  className="rounded-md border border-emerald-500 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-900 hover:bg-emerald-100 disabled:opacity-40 whitespace-nowrap"
+                >
+                  Xả 1
+                </button>
+                <div className="flex items-center rounded-md border border-slate-300 bg-white overflow-hidden">
+                  {[0.5, 1, 2].map((sp) => (
+                    <button
+                      key={sp}
+                      onClick={() => setF1Speed(sp)}
+                      className={`px-1.5 py-0.5 text-[10.5px] font-medium ${
+                        f1Speed === sp ? 'bg-slate-800 text-white' : 'text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      {sp}x
+                    </button>
+                  ))}
+                </div>
+                <button
+                  onClick={() => setXRayMode((v) => !v)}
+                  className={`rounded-md border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${
+                    xRayMode ? 'border-sky-400 bg-sky-50 text-sky-800' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  Xem xuyên
+                </button>
+                <button
+                  onClick={() => setF1Stowed((v) => !v)}
+                  className={`rounded-md border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${
+                    f1Stowed ? 'border-amber-500 bg-amber-50 text-amber-900' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  {f1Stowed ? 'Mở S1' : 'Gập S1'}
+                </button>
+              </div>
+            )}
+
+            {/* Compact popover menus for Góc nhìn & Gá M1–S5 (leaves front wheels & intake mouth clear!) */}
+            {mode === 'f1full' && openMenu === 'views' && (
+              <div className="flex flex-wrap items-center justify-center gap-1 border-t border-slate-200 pt-1.5">
+                {(
+                  [
+                    ['f1Overview', 'Tổng thể'],
+                    ['f1Top', 'Đỉnh'],
+                    ['f1Side', 'Ngang'],
+                    ['f1Intake', 'Cửa thu'],
+                    ['f1Handover', 'Bàn giao'],
+                    ['f1Exit', 'Cửa xả'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    onClick={() => {
+                      setActiveMount(null);
+                      goToPreset(key);
+                      setOpenMenu('none');
+                    }}
+                    className="rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+            {mode === 'f1full' && openMenu === 'mounts' && (
+              <div className="flex flex-wrap items-center justify-center gap-1 border-t border-slate-200 pt-1.5">
+                {F1_MOUNT_ORDER.map((id) => (
+                  <button
+                    key={id}
+                    onClick={() => {
+                      focusMount(id);
+                      setOpenMenu('none');
+                    }}
+                    className={`rounded border px-2 py-0.5 text-[11px] font-mono font-semibold whitespace-nowrap ${
+                      activeMount === id
+                        ? 'border-[#1D4ED8] bg-[#1D4ED8] text-white'
+                        : 'border-slate-300 bg-slate-50 text-slate-800 hover:bg-white'
+                    }`}
+                  >
+                    {id}
+                  </button>
+                ))}
+              </div>
             )}
           </div>
         )}

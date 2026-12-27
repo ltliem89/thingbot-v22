@@ -32,23 +32,24 @@ export const F1_SPEC = {
   throatW: 46,
   laneX: -20,
 
-  // Con lăn phụ Ø22 tại X-10, Y51.5, Z72.5
+  // Con lăn phụ Ø22 tại X-10, Y51.5, Z72.5 (gối trượt nhún dọc tối đa 8 mm, >=6 mm)
   assistRollerDia: 22,
   assistRollerR: 11,
   assistRollerX: -10,
   assistRollerY: 51.5,
   assistRollerZ: 72.5,
   assistRollerLen: 46,
+  assistRollerMaxLift: 8.0,
 
-  // Hai đai GT2-672 36T, cách tâm 300 mm, dưới Y48 Z10, trên Y341.94 Z70, tâm X-20
+  // Hai đai GT2-672 36T, cách tâm 300 mm, dịch lùi −10 mm: dưới Y48 Z0, trên Y341.94 Z60, tâm X-20
   beltLength: 672,
   pulleyTeeth: 36,
   pulleyPitchR: (36 * 2) / (2 * Math.PI), // 11.459156 mm
   beltCenterDist: 300,
   bsloY: 48,
-  bsloZ: 10,
+  bsloZ: 0,
   bshiY: 341.94,
-  bshiZ: 70,
+  bshiZ: 60,
   beltHalfSpanX: 27, // đai ở X = -20 ± 27 (-47 và +7)
   beltWidth: 6,
   beltThickness: 2.2,
@@ -61,12 +62,12 @@ export const F1_SPEC = {
   paddleTipR: 39.0,
   paddleSlotHalfW: 8.0, // khe giữa 16 mm (X ∈ [-28, -12]) cho lưỡi lược 15 mm
 
-  // Đỉnh chuyển tiếp & cầu ngang 42 mm về Z28 Y369.45 (dốc đúng 9°)
+  // Đỉnh chuyển tiếp & cầu ngang 32 mm về Z28 Y369.45 (dốc 11.74° -> nối êm máng U 9°)
   crestY: 376.10,
-  crestZ: 70.0,
+  crestZ: 60.0,
   bridgeEndY: 369.45,
   bridgeEndZ: 28.0,
-  bridgeHorizLen: 42.0,
+  bridgeHorizLen: 32.0,
 
   // Máng U một làn: rộng lòng 44, thành dày 1.5 cao 30, dốc 9°, s ∈ [0, 394.496]
   uInnerW: 44,
@@ -262,10 +263,10 @@ const _funnelSamples: PathSample[] = [];
   let px = 0, py = 25, pz = 100;
   for (let i = 0; i <= N; i++) {
     const t = i / N;
-    // Điểm điều khiển giữ tâm bóng dưới con lăn phụ (Z=72.5, Y≈27) và nối tiếp tuyến C1 vào thang nâng
-    const x = cubicBezier(0, -8, -20, F1_SPEC.laneX, t);
-    const z = cubicBezier(100, 78, 41.5, F1_PICKUP_Z, t);
-    const y = cubicBezier(25, 24.5, 31.4, F1_PICKUP_Y, t);
+    // Điểm điều khiển giữ tâm bóng êm dưới con lăn phụ (Z=72.5, trượt <=5.2 mm) và nối tiếp tuyến C1 vào thang nâng (Z=33.47, Y=41.17)
+    const x = cubicBezier(0, -9, -20, F1_SPEC.laneX, t);
+    const z = cubicBezier(100, 75, F1_PICKUP_Z - 16 * F1_ELEV_T_Z, F1_PICKUP_Z, t);
+    const y = cubicBezier(25, 25.0, F1_PICKUP_Y - 16 * F1_ELEV_T_Y, F1_PICKUP_Y, t);
     if (i > 0) acc += Math.hypot(x - px, y - py, z - pz);
     _funnelSamples.push({ d: acc, x, y, z });
     px = x; py = y; pz = z;
@@ -385,9 +386,10 @@ export interface F1FrameState {
   rollerAngleRad: number;
   rollerLiftMm: number; // 0..6 mm
   assistAngleRad: number;
+  assistLiftMm: number; // 0..8 mm (gối trượt nhún dọc >=6 mm)
   frontGateLiftMm: number; // 0 = đóng, 44 = mở (tham chiếu)
   rearGateLiftMm: number; // 0 = đóng, 44 = mở (tham chiếu)
-  s3RockerAngleDeg: number; // 1 servo SG90 bập bênh 2 chốt liền khối: +40° CHẶN ↔ -40° XẢ
+  s3RockerAngleDeg: number; // 1 servo S3 MG90S bập bênh 2 chốt liền khối: +40° CHẶN ↔ -40° XẢ
   balls: F1BallState[];
   counts: {
     waiting: number;
@@ -404,7 +406,7 @@ export interface F1FrameState {
 const PADDLES_PER_BALL = 4; // 4 * 56 = 224 mm khoảng cách cánh giữa các bóng
 const PICK_INTERVAL = (PADDLES_PER_BALL * F1_SPEC.paddlePitch) / F1_SPEC.beltSpeedMmS; // 1.01818 s
 const T_APPROACH = 0.42; // Z=175 -> Z=100 (178 mm/s)
-const T_FUNNEL = 0.36; // Z=100 -> Z=43.47 (166 mm/s)
+const T_FUNNEL = 0.42; // Z=100 -> Z=33.47 (~166 mm/s, nối C1 êm vào thang)
 const T_FIRST_PICK = 1.0; // thời điểm bóng 1 được cánh gạt số 0 hốt lên đúng vị trí s_elev = 0
 const T_ELEV = F1_ELEV_LEN / F1_SPEC.beltSpeedMmS; // 1.3636 s
 const T_CREST = F1_CREST_ARC_LEN / F1_SPEC.beltSpeedMmS; // 0.2752 s
@@ -489,7 +491,7 @@ export function computeF1Frame(
     }
   }
 
-  // Trạng thái 1 servo SG90 bập bênh 2 chốt liền khối (+40° CHẶN ↔ -40° XẢ, quét không cấn bóng #1/#2)
+  // Trạng thái 1 servo S3 MG90S bập bênh 2 chốt liền khối (+40° CHẶN ↔ -40° XẢ, quét không cấn bóng #1/#2)
   let frontGateLiftMm = 0;
   let rearGateLiftMm = 44;
   let s3RockerAngleDeg = 40; // mặc định CHẶN (+40°: chốt trước hạ chặn #1, chốt sau nhấc lên)
@@ -565,6 +567,7 @@ export function computeF1Frame(
   })();
 
   let rollerLiftMm = 0;
+  let assistLiftMm = 0;
   const balls: F1BallState[] = [];
 
   for (let i = 0; i < 9; i++) {
@@ -751,6 +754,24 @@ export function computeF1Frame(
       }
     }
 
+    // Tính độ nhún thực của con lăn phụ Ø22 trên gối trượt (X-10 Y51.5 Z72.5, hành trình 8 mm >= 6 mm)
+    if (stage === 'approaching' || stage === 'funneling' || stage === 'elevating') {
+      const aHalf = F1_SPEC.assistRollerLen / 2;
+      const clampedX = Math.max(F1_SPEC.assistRollerX - aHalf, Math.min(x, F1_SPEC.assistRollerX + aHalf));
+      const dx = x - clampedX;
+      const dz = z - F1_SPEC.assistRollerZ;
+      const dyRest = y - F1_SPEC.assistRollerY;
+      const sumR = F1_SPEC.assistRollerR + F1_SPEC.ballRadius;
+      const horizSq = dx * dx + dz * dz;
+      // Chỉ nhún lên khi bóng thực sự chạm vào biên tròn ở vị trí nghỉ (không tự nhảy lên đón bóng đã bay cao hơn!)
+      if (dyRest < 0 && horizSq + dyRest * dyRest < sumR * sumR) {
+        const dyTouch = Math.sqrt(sumR * sumR - horizSq);
+        const reqY = y + dyTouch;
+        const lift = Math.max(0, Math.min(F1_SPEC.assistRollerMaxLift, reqY - F1_SPEC.assistRollerY));
+        if (lift > assistLiftMm) assistLiftMm = lift;
+      }
+    }
+
     balls.push({
       id: i + 1,
       stage,
@@ -803,14 +824,14 @@ export function computeF1Frame(
       const stepTxt =
         activeReleaseIdx >= 0
           ? relTau < F1_S3_STEP_REAR_CLOSE + F1_S3_STEP_FRONT_OPEN
-            ? 'SG90 nghiêng −40° (khóa sau · mở trước)'
+            ? 'S3 MG90S nghiêng −40° (khóa sau · mở trước)'
             : relTau < F1_S3_STEP_REAR_CLOSE + F1_S3_STEP_FRONT_OPEN + F1_S3_STEP_EXIT_ROLL
               ? 'nhả 1 quả FIFO'
               : relTau < F1_S3_STEP_REAR_CLOSE + F1_S3_STEP_FRONT_OPEN + F1_S3_STEP_EXIT_ROLL + F1_S3_STEP_FRONT_CLOSE + F1_S3_STEP_REAR_OPEN
-                ? 'SG90 trả +40° (chặn trước · mở sau)'
+                ? 'S3 MG90S trả +40° (chặn trước · mở sau)'
                 : 'dồn hàng 42 mm'
           : 'bóng rơi xuống khay';
-      phaseLabel = `Xả S3 · 1 SG90 (${discharged}/9 ra · ${stepTxt})`;
+      phaseLabel = `Xả S3 MG90S (${discharged}/9 ra · ${stepTxt})`;
     } else {
       phaseCode = 'DONE';
       phaseLabel = 'Hoàn tất chu trình · 9 ra · 0 còn';
@@ -823,7 +844,7 @@ export function computeF1Frame(
       phaseCode = 'WAIT_MANUAL';
       phaseLabel =
         activeReleaseIdx >= 0
-          ? `SG90 ${s3RockerAngleDeg.toFixed(0)}° · đang xả 1 quả (${discharged}/9 ra)`
+          ? `S3 MG90S ${s3RockerAngleDeg.toFixed(0)}° · đang xả 1 quả (${discharged}/9 ra)`
           : `Chờ lệnh “Xả 1” (${inU} trong máng · ${discharged} ra)`;
     } else {
       phaseCode = 'DONE';
@@ -841,6 +862,7 @@ export function computeF1Frame(
     rollerAngleRad,
     rollerLiftMm,
     assistAngleRad,
+    assistLiftMm,
     frontGateLiftMm,
     rearGateLiftMm,
     s3RockerAngleDeg,
@@ -855,4 +877,33 @@ export function computeF1Frame(
     },
     minBallPairMm,
   };
+}
+
+/** Trả về danh sách các mốc đổi trạng thái chính xác của chu trình auto (nạp, chuyển tiếp, S3 MG90S xoay, nhả/rơi) */
+export function getF1TransitionTimestamps(): number[] {
+  const ts: number[] = [0, F1_LOAD_COMPLETE_TIME, F1_DISCHARGE_START_AUTO, F1_AUTO_TOTAL_DURATION];
+  for (let i = 0; i < F1_SPEC.ballCount; i++) {
+    const tp = _pickTimes[i];
+    ts.push(
+      Math.max(0, tp - T_FUNNEL - T_APPROACH),
+      Math.max(0, tp - T_FUNNEL),
+      tp,
+      tp + T_ELEV,
+      tp + T_ELEV + T_CREST,
+      tp + T_ELEV + T_CREST + T_BRIDGE
+    );
+    const rel = F1_DISCHARGE_START_AUTO + i * F1_S3_CYCLE_DUR;
+    ts.push(
+      rel,
+      rel + F1_S3_STEP_REAR_CLOSE * 0.5,
+      rel + F1_S3_STEP_REAR_CLOSE,
+      rel + F1_S3_STEP_REAR_CLOSE + F1_S3_STEP_FRONT_OPEN,
+      rel + F1_S3_STEP_REAR_CLOSE + F1_S3_STEP_FRONT_OPEN + F1_S3_STEP_EXIT_ROLL * 0.5,
+      rel + F1_S3_STEP_REAR_CLOSE + F1_S3_STEP_FRONT_OPEN + F1_S3_STEP_EXIT_ROLL,
+      rel + F1_S3_STEP_REAR_CLOSE + F1_S3_STEP_FRONT_OPEN + F1_S3_STEP_EXIT_ROLL + F1_S3_STEP_FRONT_CLOSE,
+      rel + F1_S3_CYCLE_DUR - 0.02,
+      rel + F1_S3_CYCLE_DUR
+    );
+  }
+  return ts.filter((v) => v >= 0 && v <= F1_AUTO_TOTAL_DURATION).sort((a, b) => a - b);
 }
