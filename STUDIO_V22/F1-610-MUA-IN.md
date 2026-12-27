@@ -77,9 +77,15 @@ Xin ảnh thước kẹp đo lỗ xuyên, đường kính ngoài, bề rộng r�
 | M4 hộp giảm tốc | 1 bộ B thử hoặc A đối chứng, 3 trục thép Ø5 (vào, giữa, tang), 2 ổ mỗi trục theo thiết kế đỡ hai đầu, vòng chặn, khớp TT dẹt Ø5,4 dày 3,7 sang Ø5, vít xuyên M3 và trụ cách | 2 má giữ ổ, gân và đế tháo rời, nắp che, dưỡng kiểm khoảng tâm. In thử trước khi chốt ổ và độ ép |
 | M4 tời và cột | TT vàng 1:90 trục đơn, tang lõi Ø30 rộng 16 mm có khóa trục, bánh cóc 18T và 2 chốt kim loại lệch 10°, lò xo, cáp Ø1,2 dự trù 1,6 m, puly móc, neo, móc, 2 ống ngoài 400 và 2 trong 410 mm | Dẫn dây, che chắn và mẫu kiểm tang. Không dùng mẫu in giữ tải treo |
 | M1–M2 | 2 TT cùng loại, 2 bánh Ø65, caster, khớp nối, trục ngoài, ổ và chặn | Nôi, đai kẹp, gân, gá bánh |
-| M3 | 1 TT, 4 puly GT2 36T, 2 đai 610×6, puly 16T và 40T, 1 đai 290×6, cặp đảo chiều theo bản lắp, ổ, trục, lò xo, mút con lăn Ø60 và Ø22 | Gá M3, gối chỉnh căng, lõi lăn, 10 vị trí cánh chẻ đôi bước 60/62 xen kẽ, ray và cầu chuyển |
+| M3 gốc · chỉ đối chứng | 1 TT, 4 puly GT2 36T, 2 đai 610×6, puly 16T và 40T, 1 đai 290×6, cặp đảo chiều theo bản lắp, ổ, trục, lò xo, mút con lăn Ø60 và Ø22 | Gá M3, gối chỉnh căng, lõi lăn, 10 vị trí cánh chẻ đôi bước 60/62 xen kẽ, ray và cầu chuyển |
 | S1–S5 | 3 MG996R 180° cho máng, tay cờ và nhả cóc. 2 MG90S cho kẹp và định lượng, cần BTC chấp thuận. Mua vít, tay servo, bản lề và trục | Gá servo, máng U, cửa xả, kẹp cờ, tay liên kết, cữ |
 | Khung và điện | ThingBot, PS2, 2 pin 18650, công tắc, dây, đầu nối, ốc và đai ốc | Dầm khoét lỗ, sàn, vòm bánh, khay pin, đế mạch và kẹp dây |
+
+**M3 cải tiến · [Bảng đo và điều kiện chế tạo](F1-610-M3-KIEM-TRA.md)**
+
+- Giữ 1 TT 1:90, 4 puly 36T, hai GT2 610×6, cặp đảo chiều và nhánh 16T→40T GT2 290×6 có chỉnh tâm. Mút Ø60×160 và Ø32×52. Dự kiến thêm 1 puly 38T lỗ Ø6 và 1 puly 16T lỗ Ø5, đai phụ và tăng đai. Tạm hoãn mua nhánh phụ, lò xo và trục đến khi thử hành trình. Đường đai phụ cần 149,05–154,94 mm.
+- In thử gối trượt, lõi rulo, nêm môi có lưỡi rời, dốc 54, 5 vị trí cánh L chẻ bước 122 và lược 13. Cắt lá PET 0,15 sau khi kiểm tra mép Y38. Không dùng cấu hình 10 cánh và rulo Ø22 của bản gốc cho bản này.
+- Khối lượng toàn xe ở mục M4 chưa phản ánh thay đổi M3.
 
 Nguồn tham khảo M3: [puly 36T/40T](https://shopee.vn/product/319188722/28306255342), [16T](https://shopee.vn/product/33866900/9193971205), [đai 610](https://shopee.vn/product/971933543/42029469519), [đai 290](https://shopee.vn/product/1680615979/54265378664). Chọn đúng bản 6 mm và kiểm tra trục, vành và moay-ơ. Puly 16T M3 khác bánh răng 16T M4.
 
