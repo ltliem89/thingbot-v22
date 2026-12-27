@@ -53,6 +53,9 @@ export interface V22MechHandle {
   setShowTrajectory: (show: boolean) => void;
   setShowCollisions: (show: boolean) => void;
   setF1HostMode: (enabled: boolean) => void;
+  setLightweightFrame: (enabled: boolean) => void;
+  setWinchIsolate: (enabled: boolean) => void;
+  setQa5MastOverride: (enabled: boolean) => void;
   dispose: () => void;
 }
 
@@ -392,11 +395,80 @@ export function buildV22MechanicalRobot(): V22MechHandle {
   const dSpec = P01_DRIVE_SPEC;
   const cSpec = P02_CONVEYOR_SPEC;
 
+  const roundedHolePath = (cx: number, cy: number, w: number, h: number, r: number): THREE.Path => {
+    const p = new THREE.Path();
+    const rr = Math.min(r, w / 2 - 0.1, h / 2 - 0.1);
+    const x0 = cx - w / 2;
+    const x1 = cx + w / 2;
+    const y0 = cy - h / 2;
+    const y1 = cy + h / 2;
+    p.moveTo(x0 + rr, y0);
+    p.lineTo(x1 - rr, y0);
+    p.quadraticCurveTo(x1, y0, x1, y0 + rr);
+    p.lineTo(x1, y1 - rr);
+    p.quadraticCurveTo(x1, y1, x1 - rr, y1);
+    p.lineTo(x0 + rr, y1);
+    p.quadraticCurveTo(x0, y1, x0, y1 - rr);
+    p.lineTo(x0, y0 + rr);
+    p.quadraticCurveTo(x0, y0, x0 + rr, y0);
+    return p;
+  };
+  const makePerforatedPlate = (
+    w: number,
+    h: number,
+    thickness: number,
+    holes: Array<[number, number, number, number, number]>,
+    mat: THREE.Material
+  ): THREE.Mesh => {
+    const shape = new THREE.Shape();
+    shape.moveTo(-w / 2, -h / 2);
+    shape.lineTo(w / 2, -h / 2);
+    shape.lineTo(w / 2, h / 2);
+    shape.lineTo(-w / 2, h / 2);
+    shape.closePath();
+    for (const [cx, cy, hw, hh, hr] of holes) {
+      shape.holes.push(roundedHolePath(cx, cy, hw, hh, hr));
+    }
+    const geo = track(new THREE.ExtrudeGeometry(shape, { depth: thickness, bevelEnabled: false, curveSegments: 8 }));
+    geo.translate(0, 0, -thickness / 2);
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    return m;
+  };
+
+  const solidFrameMeshes: THREE.Object3D[] = [];
+  const lightFrameMeshes: THREE.Object3D[] = [];
+
   const railL = addBox(gChassis, dSpec.railThickness, 55, 240, dSpec.railCenterX, 34.5, -25, matFrame);
   railL.name = 'chassis_rail_left';
   const railR = addBox(gChassis, dSpec.railThickness, 55, 240, -dSpec.railCenterX, 34.5, -25, matFrame);
   railR.name = 'chassis_rail_right';
+  solidFrameMeshes.push(railL, railR);
   nearSideObjects.push(railL);
+
+  // Real lightened side rails (4 rounded oblong pockets height 31 mm, keeps 12 mm top/bottom flanges & solid ribs ≥13 mm at Z=-70 axle, Z=80 caster, Z=-124 mast!)
+  // With rotation.y = +PI/2, shape X maps to -Z relative to rail center Z=-25 (so axle Z=-70 -> x=+45, mast Z=-124 -> x=+99, caster Z=+80 -> x=-105).
+  const railHoles: Array<[number, number, number, number, number]> = [
+    [-76, 0, 28, 31, 8],
+    [-34, 0, 34, 31, 8],
+    [10, 0, 34, 31, 8],
+    [72, 0, 28, 31, 8],
+  ];
+  for (const [sign, name] of [
+    [1, 'chassis_rail_left_light'],
+    [-1, 'chassis_rail_right_light'],
+  ] as const) {
+    const rLight = makePerforatedPlate(240, 55, dSpec.railThickness, railHoles, matFrame);
+    rLight.rotation.y = Math.PI / 2;
+    rLight.position.set(sign * dSpec.railCenterX, 34.5, -25);
+    rLight.name = name;
+    rLight.visible = false;
+    gChassis.add(rLight);
+    lightFrameMeshes.push(rLight);
+    if (sign === 1) nearSideObjects.push(rLight);
+  }
 
   // Notched bottom deck plates (top Y=11, bottom Y=7): keeps central intake ball corridor X∈[-32,+32] forward of Z=+38 WIDE OPEN!
   const deckRear = addBox(gChassis, 168, 4, 168, 0, 9, -46, matFrame);
@@ -405,6 +477,51 @@ export function buildV22MechanicalRobot(): V22MechHandle {
   deckFrontL.name = 'chassis_deck_front_left';
   const deckFrontR = addBox(gChassis, 52, 4, 42, -58, 9, 59, matFrame);
   deckFrontR.name = 'chassis_deck_front_right';
+  solidFrameMeshes.push(deckRear, deckFrontL, deckFrontR);
+
+  // Lightened rear deck: 2.5 mm low-load web + 1.5 mm perimeter/mast/battery/winch rib frame (total 4 mm) + 6 rounded pockets
+  const deckRearLightGrp = new THREE.Group();
+  deckRearLightGrp.name = 'chassis_deck_rear_light';
+  const deckRearHoles: Array<[number, number, number, number, number]> = [
+    [-64, 44, 22, 36, 8],
+    [64, 44, 22, 36, 8],
+    [-64, -8, 22, 32, 8],
+    [64, -8, 22, 32, 8],
+    [-64, -56, 20, 28, 7],
+    [64, -56, 20, 28, 7],
+  ];
+  const deckRearWeb = makePerforatedPlate(168, 168, 2.5, deckRearHoles, matFrame);
+  deckRearWeb.rotation.x = Math.PI / 2;
+  deckRearWeb.position.set(0, 8.25, -46);
+  deckRearLightGrp.add(deckRearWeb);
+  // Gân tăng cứng 4.0 mm quanh chân cột leo, bệ tời M4 (X=±48), biên & trục bánh
+  addBox(deckRearLightGrp, 168, 1.5, 10, 0, 10.25, -125, matAlu);
+  addBox(deckRearLightGrp, 168, 1.5, 10, 0, 10.25, -70, matAlu);
+  addBox(deckRearLightGrp, 168, 1.5, 8, 0, 10.25, 34, matAlu);
+  addBox(deckRearLightGrp, 8, 1.5, 168, -48, 10.25, -46, matAlu);
+  addBox(deckRearLightGrp, 8, 1.5, 168, 48, 10.25, -46, matAlu);
+  addBox(deckRearLightGrp, 44, 1.5, 42, 0, 10.25, -110, matAlu);
+  deckRearLightGrp.visible = false;
+  gChassis.add(deckRearLightGrp);
+  lightFrameMeshes.push(deckRearLightGrp);
+
+  // Lightened front deck wings (2.5 mm floor + 1 rounded pocket + 4 mm perimeter rib)
+  for (const [sign, name] of [
+    [1, 'chassis_deck_front_left_light'],
+    [-1, 'chassis_deck_front_right_light'],
+  ] as const) {
+    const fGrp = new THREE.Group();
+    fGrp.name = name;
+    const web = makePerforatedPlate(52, 42, 2.5, [[0, 0, 26, 18, 6]], matFrame);
+    web.rotation.x = Math.PI / 2;
+    web.position.set(sign * 58, 8.25, 59);
+    fGrp.add(web);
+    addBox(fGrp, 52, 1.5, 6, sign * 58, 10.25, 41, matAlu);
+    addBox(fGrp, 52, 1.5, 6, sign * 58, 10.25, 77, matAlu);
+    fGrp.visible = false;
+    gChassis.add(fGrp);
+    lightFrameMeshes.push(fGrp);
+  }
   // Rear & rear-center crossbars (Z=-72 clears back return paddle sweep!)
   const crossRear = addBox(gChassis, 168, 12, 10, 0, 56, -138, matAlu);
   crossRear.name = 'chassis_cross_rear';
@@ -493,8 +610,26 @@ export function buildV22MechanicalRobot(): V22MechHandle {
 
     // P0-3: Open-bottom WHEEL ARCH with usable top deck (Y=70..73, 53×74 mm each side!)
     const archGrp = new THREE.Group();
-    // Usable top deck plate
-    addBox(archGrp, deckW, 3.0, deckL, sign * deckMidX, dSpec.archDeckBottomY + 1.5, deckMidZ, matSkid);
+    // Usable top deck plate (solid before / lightened 2-slot after)
+    const archTopSolid = addBox(archGrp, deckW, 3.0, deckL, sign * deckMidX, dSpec.archDeckBottomY + 1.5, deckMidZ, matSkid);
+    archTopSolid.name = sign === 1 ? 'arch_top_left' : 'arch_top_right';
+    solidFrameMeshes.push(archTopSolid);
+    const archTopLight = makePerforatedPlate(
+      deckW,
+      deckL,
+      2.5,
+      [
+        [-10, 0, 14, 46, 5],
+        [10, 0, 14, 46, 5],
+      ],
+      matSkid
+    );
+    archTopLight.rotation.x = Math.PI / 2;
+    archTopLight.position.set(sign * deckMidX, dSpec.archDeckBottomY + 1.25, deckMidZ);
+    archTopLight.name = sign === 1 ? 'arch_top_left_light' : 'arch_top_right_light';
+    archTopLight.visible = false;
+    archGrp.add(archTopLight);
+    lightFrameMeshes.push(archTopLight);
     // Front & rear vertical wheel-arch bulkheads tying deck down to chassis rail
     addBox(archGrp, 59, 60, 3.0, sign * 113.5, 42, dSpec.archZoneZ[0], matFrame);
     addBox(archGrp, 59, 60, 3.0, sign * 113.5, 42, dSpec.archZoneZ[1], matFrame);
@@ -551,18 +686,24 @@ export function buildV22MechanicalRobot(): V22MechHandle {
   // =========================================================================
   // 3. ELECTRICS (P0-2 FIX: 2×18650 at X=±29, Y=22, Z=-106 -> ZERO overlap with TT/mast/M4!)
   // =========================================================================
-  addBox(gElectric, 118, 4, 76, 0, 64, -96, matFrame);
-  addBox(gElectric, 86, 14, 62, 0, 76, -96, matPCB);
+  const legacyElecTray = addBox(gElectric, 118, 4, 76, 0, 64, -96, matFrame);
+  legacyElecTray.name = 'legacy_elec_tray';
+  const legacyElecPCB = addBox(gElectric, 86, 14, 62, 0, 76, -96, matPCB);
+  legacyElecPCB.name = 'legacy_elec_pcb';
   for (const sign of [1, -1] as const) {
     const bx = sign * dSpec.batteryCenterX; // ±29
-    addBox(gElectric, dSpec.batterySize[0], dSpec.batterySize[1], dSpec.batterySize[2], bx, dSpec.batteryCenterY, dSpec.batteryCenterZ, matServoBlk);
+    const batBox = addBox(gElectric, dSpec.batterySize[0], dSpec.batterySize[1], dSpec.batterySize[2], bx, dSpec.batteryCenterY, dSpec.batteryCenterZ, matServoBlk);
+    batBox.name = sign > 0 ? 'battery_holder_l' : 'battery_holder_r';
     const cell = new THREE.Mesh(track(new THREE.CylinderGeometry(9, 9, 65, 18)), matBattery);
     cell.rotation.x = Math.PI / 2;
     cell.position.set(bx, dSpec.batteryCenterY, dSpec.batteryCenterZ);
+    cell.name = sign > 0 ? 'battery_cell_l' : 'battery_cell_r';
     gElectric.add(cell);
   }
-  addBox(gElectric, 44, 18, 26, -32, 78, -68, matServoBlk);
-  addBox(gElectric, 22, 16, 24, 56, 72, -132, matRedLock);
+  const legacyElecUbec = addBox(gElectric, 44, 18, 26, -32, 78, -68, matServoBlk);
+  legacyElecUbec.name = 'legacy_elec_ubec_44x18x26';
+  const legacyElecSwitch = addBox(gElectric, 22, 16, 24, 56, 72, -132, matRedLock);
+  legacyElecSwitch.name = 'legacy_elec_switch';
 
   // =========================================================================
   // 4. P0-02 REDESIGNED Ø40 BALL ELEVATOR (Aligned frame rot.x = -28.271°, skid + split cupped paddles + hood + ramps)
@@ -1217,8 +1358,9 @@ export function buildV22MechanicalRobot(): V22MechHandle {
   // =========================================================================
   // 8. TELESCOPING MAST + BRIDGED M4 WINCH + DUAL-PAWL 18T RATCHET + DYNAMIC 2-FALL CABLE
   // =========================================================================
-  addBox(gClimb, 22, 380, 22, 0, 210, -124, matAlu);
-  addBox(gClimb, 64, 8, 36, 0, 22, -124, matFrame);
+  const legacyMastOuter = addBox(gClimb, 22, 380, 22, 0, 210, -124, matAlu);
+  const mastBasePad = addBox(gClimb, 64, 8, 36, 0, 22, -124, matFrame);
+  mastBasePad.name = 'mast_base_pad';
 
   const m4Y = 60.374;
   const legacyM4Box = addBox(gClimb, 44, 30, 70, 16, m4Y, -98, matYellowTT);
@@ -1226,7 +1368,7 @@ export function buildV22MechanicalRobot(): V22MechHandle {
   const drshY = 115;
   const drshZ = -98;
    // Relocate winch drum reel groove, pulleys, and 2-fall cable to X=-20, Z=-106 (+9.7 mm clear of crest ball!)
-  addCylX(gClimb, 2.5, 106, 14, drshY, drshZ, matSteel, 16);
+  const legacyDrumShaft = addCylX(gClimb, 2.5, 106, 14, drshY, drshZ, matSteel, 16);
   const legacyWinchBrgL = addBearingWithHousing(gClimb, -28, drshY, drshZ, false);
   const legacyWinchBrgR = addBearingWithHousing(gClimb, 42, drshY, drshZ, false);
   const legacyWinchPostL = addBox(gClimb, 6, 70, 22, -28, 82, drshZ, matFrame);
@@ -1244,19 +1386,19 @@ export function buildV22MechanicalRobot(): V22MechHandle {
     matBelt
   );
   beltM4.position.x = 55;
-  addCylX(gClimb, 2.5, 26, 46, m4Y, drshZ, matSteel, 12);
+  const legacyM4Shaft = addCylX(gClimb, 2.5, 26, 46, m4Y, drshZ, matSteel, 12);
   gClimb.add(p20M4, p80M4, beltM4);
 
   const ratchetWheel = new THREE.Mesh(track(createToothedWheel(18, 18, 6, 3.2, 2.6)), matSteel);
   ratchetWheel.position.set(28, drshY, drshZ);
   gClimb.add(ratchetWheel);
-  addBox(gClimb, 5, 16, 12, 28, drshY + 21, drshZ - 8, matRedLock);
-  addBox(gClimb, 5, 16, 12, 28, drshY + 18, drshZ + 12, matRedLock);
+  const legacyPawl1 = addBox(gClimb, 5, 16, 12, 28, drshY + 21, drshZ - 8, matRedLock);
+  const legacyPawl2 = addBox(gClimb, 5, 16, 12, 28, drshY + 18, drshZ + 12, matRedLock);
   const legacyS5Box = addBox(gClimb, 22, 34, 34, 62, 146, -68, matServoBlk);
   legacyS5Box.name = 'legacy_s5_servo';
 
   const mastUpper = new THREE.Group();
-  addBox(mastUpper, 15, 360, 15, 0, 260, -124, matSteel);
+  const legacyMastInner = addBox(mastUpper, 15, 360, 15, 0, 260, -124, matSteel);
   addBox(mastUpper, 86, 16, 42, 0, 444, -124, matFrame);
   addBox(mastUpper, 8, 22, 30, -34, 434, -124, matRedLock);
   addBox(mastUpper, 8, 22, 30, 34, 434, -124, matRedLock);
@@ -1265,12 +1407,33 @@ export function buildV22MechanicalRobot(): V22MechHandle {
   const movPul = addCylX(mastUpper, 10, 8, cableX, 150, cableZ, matBrass, 18);
   movPul.name = 'MOV_PUL';
   // Standoff bracket anchoring moving pulley to mastUpper
-  addBox(mastUpper, 16, 12, 18, -12, 150, -115, matAlu);
+  const legacyMovBrkt = addBox(mastUpper, 16, 12, 18, -12, 150, -115, matAlu);
   gClimb.add(mastUpper);
 
   const topPul = addCylX(gClimb, 10, 8, cableX, 398, cableZ, matBrass, 18);
   topPul.name = 'winch_top_pulley';
-  addBox(gClimb, 16, 12, 18, -12, 398, -115, matAlu);
+  const legacyTopBrkt = addBox(gClimb, 16, 12, 18, -12, 398, -115, matAlu);
+
+  // =========================================================================
+  // F1-610 EXTENDED MAST (chồng ban đầu 390 mm, còn 130 mm ở +260 mm!)
+  // - Ống ngoài: Y ∈ [20, 420] (dài 400 mm) + bạc dẫn hướng/chặn đỉnh Y=420
+  // - Ống trong: Y ∈ [30, 440] (dài 410 mm) tại ext=0 + vòng chặn đáy Y=30 (+4 mm trên bệ Y=26)
+  // - Puly móc neo 2:1 thật gắn trên đỉnh ống trong (điểm tựa ngoài khi leo!) tại (-20, 428, -106)
+  // =========================================================================
+  const f1MastOuter = addBox(gClimb, 22, 400, 22, 0, 220, -124, matAlu);
+  f1MastOuter.name = 'f1_mast_outer_400';
+  const f1MastTopCollar = addBox(gClimb, 28, 10, 28, 0, 417, -124, matFrame);
+  f1MastTopCollar.name = 'f1_mast_top_collar';
+  const f1MastInner = addBox(mastUpper, 15, 410, 15, 0, 235, -124, matSteel);
+  f1MastInner.name = 'f1_mast_inner_410';
+  const f1MastBotStop = addBox(mastUpper, 18, 5, 18, 0, 32.5, -124, matRedLock);
+  f1MastBotStop.name = 'f1_mast_bottom_stop';
+  const f1HookPulley = addCylX(mastUpper, 10, 8, cableX, 428, cableZ, matBrass, 20);
+  f1HookPulley.name = 'f1_mast_hook_pulley_2to1';
+  const f1HookPulBrkt = addBox(mastUpper, 16, 12, 20, -12, 428, -115, matAlu);
+  f1HookPulBrkt.name = 'f1_mast_hook_pulley_bracket';
+  const f1MastMeshes = [f1MastOuter, f1MastTopCollar, f1MastInner, f1MastBotStop, f1HookPulley, f1HookPulBrkt];
+  for (const m of f1MastMeshes) m.visible = false;
   const cabGeo = track(new THREE.CylinderGeometry(1.2, 1.2, 1, 8));
   const cabSeg1 = new THREE.Mesh(cabGeo, matCable);
   cabSeg1.name = 'winch_cable_1';
@@ -1514,14 +1677,36 @@ export function buildV22MechanicalRobot(): V22MechHandle {
   };
 
   const f1HiddenLegacy = [
+    legacyElecTray,
+    legacyElecPCB,
+    legacyElecUbec,
+    legacyElecSwitch,
     legacyS4Box,
     legacyS2Box,
     legacyM4Box,
+    legacyDrumShaft,
     legacyWinchBrgL,
     legacyWinchBrgR,
     legacyWinchPostL,
     legacyWinchPostR,
+    winchDrum,
+    p20M4,
+    p80M4,
+    beltM4,
+    legacyM4Shaft,
+    ratchetWheel,
+    legacyPawl1,
+    legacyPawl2,
     legacyS5Box,
+    cabSeg1,
+    cabSeg2,
+    cabSeg3,
+    legacyMastOuter,
+    legacyMastInner,
+    movPul,
+    legacyMovBrkt,
+    topPul,
+    legacyTopBrkt,
   ];
   const setF1HostMode = (enabled: boolean) => {
     gDrive.visible = !enabled;
@@ -1538,6 +1723,37 @@ export function buildV22MechanicalRobot(): V22MechHandle {
     for (const o of f1HiddenLegacy) {
       o.visible = !enabled;
     }
+    for (const o of f1MastMeshes) {
+      o.visible = enabled;
+    }
+  };
+
+  const setLightweightFrame = (enabled: boolean) => {
+    for (const o of solidFrameMeshes) o.visible = !enabled;
+    for (const o of lightFrameMeshes) o.visible = enabled;
+  };
+
+  let savedShowShell = false;
+  let savedElectricVis = true;
+  let savedFlagVis = true;
+  const setWinchIsolate = (enabled: boolean) => {
+    if (enabled) {
+      savedShowShell = gShell.visible;
+      savedElectricVis = gElectric.visible;
+      savedFlagVis = gFlag.visible;
+      gShell.visible = false;
+      gElectric.visible = false;
+      gFlag.visible = false;
+    } else {
+      gShell.visible = savedShowShell;
+      gElectric.visible = savedElectricVis;
+      gFlag.visible = savedFlagVis;
+    }
+  };
+
+  const setQa5MastOverride = (enabled: boolean) => {
+    for (const o of f1MastMeshes) o.visible = !enabled;
+    mastUpper.visible = !enabled;
   };
 
   return {
@@ -1567,6 +1783,9 @@ export function buildV22MechanicalRobot(): V22MechHandle {
       gCollisions.visible = show;
     },
     setF1HostMode,
+    setLightweightFrame,
+    setWinchIsolate,
+    setQa5MastOverride,
     dispose: () => disposables.forEach((d) => d.dispose()),
   };
 }

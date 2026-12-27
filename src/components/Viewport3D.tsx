@@ -32,22 +32,80 @@ import {
 import { PhysicalBallSystem, S3CycleStep } from '../domain/ballSystemR2';
 import { P02_CONVEYOR_SPEC } from '../domain/intakePhysics';
 import {
-  computeF1Frame,
-  F1_AUTO_TOTAL_DURATION,
-  F1_LOAD_COMPLETE_TIME,
   F1_S3_CYCLE_DUR,
-  type F1FrameState,
   type F1Mode,
 } from '../domain/f1Kinematics';
 import {
+  computeF1FullFrame,
+  DEFAULT_F1_M3_RPM,
+  F1_M3_RPM_OPTIONS,
+  getF1FullTimings,
+  type F1BeltVariant,
+  type F1FullFrameState,
+  type F1M3Rpm,
+} from '../domain/f1FullKinematics';
+import {
+  auditQa5FullTravel,
+  auditQa6Electrical,
+  auditQa7Mounts,
   runF1CollisionAudit,
   type F1CollisionAuditReport,
+  type Qa5CollisionAuditReport,
+  type Qa6CollisionAuditReport,
+  type Qa7AuditReport,
 } from '../domain/f1CollisionAudit';
+import {
+  captureQa5Snapshot,
+  createQa5SimState,
+  stepQa5Sim,
+  triggerQa5PowerCut,
+  type Qa5BarSectionId,
+  type Qa5SimOptions,
+  type Qa5SimState,
+  type Qa5Snapshot,
+} from '../domain/qa5ClimbPhysics';
+import type { Qa6WireRouteId } from '../domain/qa6Electrical';
+import { Qa5ClimbPanel } from './Qa5ClimbPanel';
+import { Qa6ElectricalPanel } from './Qa6ElectricalPanel';
+import { Qa7MountsPanel } from './Qa7MountsPanel';
 import {
   buildF1FullRobot,
   type F1FullRobotHandle,
 } from '../scene/buildF1FullRobot';
 import { F1_MOUNT_META, type F1MountId } from '../scene/f1Mounts';
+import {
+  DEFAULT_F1_LOAD_INPUTS,
+  type F1LoadInputs,
+} from '../domain/f1Engineering';
+import { AssemblyLoadPanel } from './AssemblyLoadPanel';
+import {
+  DEFAULT_MASS_M4_INPUTS,
+  type F1M4GearConfig,
+  type MassAndM4Inputs,
+} from '../domain/f1MassAndWinch';
+import { MassAndM4Panel } from './MassAndM4Panel';
+import {
+  DEFAULT_M3_IMPROVED_OPTS,
+  type M3ImprovedOptions,
+  type M3Variant,
+} from '../domain/m3Physics2D';
+import {
+  captureFull9Snapshot,
+  createFull9SimState,
+  resumeFull9DischargeFromPause,
+  stepFull9Sim,
+  type Full9SimState,
+  type Full9Snapshot,
+} from '../domain/m3Full9Physics';
+import { M3_QA4_CONST, type FunnelThroatWidthMm } from '../domain/m3Qa4Mechanics';
+import {
+  auditPetFlapTrajectory,
+  compareSecondaryRatios,
+  computeRollerMassBreakdown,
+  getPetFlapProperties,
+  M3_IMP_CONST,
+} from '../domain/m3ImprovedMechanics';
+import { M3TestLabPanel } from './M3TestLabPanel';
 
 type ViewMode = 'f1full' | 'v22clean' | 'partial16' | 'coupon' | 'envelope';
 
@@ -67,6 +125,10 @@ const CAMERA_PRESETS: Record<
   f1Intake: { pos: [215, 115, 310], target: [-10, 52, 82] },
   f1Handover: { pos: [195, 425, 185], target: [-10, 352, 52] },
   f1Exit: { pos: [315, 305, 325], target: [100, 265, 155] },
+  f1Chassis: { pos: [240, -190, 230], target: [0, 28, -25] },
+  f1Pcb: { pos: [120, 145, -18], target: [0, 74, -78] },
+  f1Winch: { pos: [215, 185, -165], target: [20, 118, -82] },
+  f1M3Side: { pos: [470, 155, 72], target: [-20, 155, 68] },
   repoIso: { pos: [430, 340, 520], target: [0, 185, -10] },
   repoFront: { pos: [0, 210, 620], target: [0, 185, -10] },
   repoSide: { pos: [620, 210, -10], target: [0, 185, -10] },
@@ -87,6 +149,7 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
   const partial16Ref = useRef<Partial16Handle | null>(null);
   const v22Ref = useRef<V22MechHandle | null>(null);
   const f1Ref = useRef<F1FullRobotHandle | null>(null);
+  const sceneRef = useRef<THREE.Scene | null>(null);
   const requestRenderRef = useRef<() => void>(() => {});
   const cameraGoalRef = useRef<{
     pos: THREE.Vector3;
@@ -94,10 +157,115 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
   } | null>(null);
 
   const [mode, setMode] = useState<ViewMode>('f1full');
+  const [f1Belt, setF1Belt] = useState<F1BeltVariant>('610');
+  const [f1M4Config, setF1M4Config] = useState<F1M4GearConfig>('B');
+  const [f1M3Rpm, setF1M3Rpm] = useState<F1M3Rpm>(DEFAULT_F1_M3_RPM);
   const [f1Mode, setF1Mode] = useState<F1Mode>('auto');
   const [f1Speed, setF1Speed] = useState<number>(1);
   const [f1Stowed, setF1Stowed] = useState(false);
-  const [f1Hud, setF1Hud] = useState<F1FrameState>(() => computeF1Frame(0, 'auto'));
+  const [showLoadPanel, setShowLoadPanel] = useState(false);
+  const [loadInputs, setLoadInputs] = useState<F1LoadInputs>(DEFAULT_F1_LOAD_INPUTS);
+  const [showMassM4Panel, setShowMassM4Panel] = useState(false);
+  const [massM4Inputs, setMassM4Inputs] = useState<MassAndM4Inputs>(DEFAULT_MASS_M4_INPUTS);
+  const [lightweightFrame, setLightweightFrame] = useState(true);
+  const [isolateWinch, setIsolateWinch] = useState(false);
+  const [showM3Lab, setShowM3Lab] = useState(false);
+  const [f1M3Variant, setF1M3Variant] = useState<M3Variant>('original');
+  const [m3ImpOpts, setM3ImpOpts] = useState<M3ImprovedOptions>(() => ({
+    ...DEFAULT_M3_IMPROVED_OPTS,
+  }));
+  const [m3CoverVisible, setM3CoverVisible] = useState(true);
+  const [full9Active, setFull9Active] = useState(false);
+  const [full9Playing, setFull9Playing] = useState(false);
+  const [full9Speed, setFull9Speed] = useState<number>(1);
+  const [full9ScrubIdx, setFull9ScrubIdx] = useState<number | null>(null);
+  const [full9Snap, setFull9Snap] = useState<Full9Snapshot | null>(null);
+  const [full9HistoryLen, setFull9HistoryLen] = useState(0);
+  const [full9Finished, setFull9Finished] = useState(false);
+  const [full9FinishReason, setFull9FinishReason] = useState('');
+  const [qa4BallCount, setQa4BallCount] = useState<9 | 12>(9);
+  const [qa4ThroatWidth, setQa4ThroatWidth] = useState<FunnelThroatWidthMm>(M3_QA4_CONST.defaultThroatWidthMm);
+  const [qa4PhaseMm, setQa4PhaseMm] = useState<number>(0);
+  const [qa4SweepRows, setQa4SweepRows] = useState<
+    {
+      rpm: number;
+      t1U: number | null;
+      t9U: number | null;
+      inU: number;
+      clr: number;
+      atG: number;
+      flung: number;
+      reS: number;
+      drop: number;
+      jam: number;
+      rPen: number;
+      jump: number;
+      flex: number;
+    }[]
+  >([]);
+  const [qa4Sweeping, setQa4Sweeping] = useState(false);
+  const [showM3ImpDetails, setShowM3ImpDetails] = useState(false);
+  const full9Ref = useRef<Full9SimState | null>(null);
+  const full9CtrlRef = useRef({
+    active: false,
+    playing: false,
+    speed: 1,
+    scrubIdx: null as number | null,
+    lastUiPush: 0,
+  });
+  // QA5 Đu xà state (giữ nguyên M4 cũ, QA4 12 bóng, QA3 9 bóng!)
+  const [qa5Active, setQa5Active] = useState(false);
+  const [qa5Playing, setQa5Playing] = useState(false);
+  const [qa5Speed, setQa5Speed] = useState(1);
+  const [qa5BarSection, setQa5BarSection] = useState<Qa5BarSectionId>('sq30');
+  const [qa5TargetLift, setQa5TargetLift] = useState<50 | 100>(100);
+  const [qa5BallLoad, setQa5BallLoad] = useState<0 | 9>(9);
+  const [qa5Ratchet, setQa5Ratchet] = useState(true);
+  const [qa5AutoCut, setQa5AutoCut] = useState<NonNullable<Qa5SimOptions['autoCutMode']>>('none');
+  const [qa5Test60s, setQa5Test60s] = useState(false);
+  const [qa5Snap, setQa5Snap] = useState<Qa5Snapshot | null>(null);
+  const [qa5HistoryLen, setQa5HistoryLen] = useState(0);
+  const [qa5ScrubIdx, setQa5ScrubIdx] = useState<number | null>(null);
+  const [qa5Audit, setQa5Audit] = useState<Qa5CollisionAuditReport | null>(null);
+  const qa5Ref = useRef<Qa5SimState | null>(null);
+  const qa5CtrlRef = useRef({
+    active: false,
+    playing: false,
+    speed: 1,
+    scrubIdx: null as number | null,
+    barSection: 'sq30' as Qa5BarSectionId,
+    targetLiftMm: 100 as 50 | 100,
+    ballLoadCount: 9 as 0 | 9,
+    ratchetEnabled: true,
+    autoCutMode: 'none' as NonNullable<Qa5SimOptions['autoCutMode']>,
+    test60sDroop: false,
+    lastUiPush: 0,
+  });
+  // QA6 Điện & giữ dây state (giữ nguyên QA4, QA5 & M4 cũ)
+  const [qa6Active, setQa6Active] = useState(false);
+  const [qa6PreviewQa5, setQa6PreviewQa5] = useState(false);
+  const [qa6WireVis, setQa6WireVis] = useState<Record<Qa6WireRouteId, boolean>>({
+    W01: true,
+    W02: true,
+    W03: true,
+    W04: true,
+    W05: true,
+    W06: true,
+    W07: true,
+    W08: true,
+  });
+  const [qa6Audit, setQa6Audit] = useState<Qa6CollisionAuditReport | null>(null);
+  // QA7 Gá 9 động cơ & servo state (giữ nguyên QA4, QA5, QA6)
+  const [qa7Active, setQa7Active] = useState(false);
+  const [qa7SelectedMount, setQa7SelectedMount] = useState<F1MountId | null>(null);
+  const [qa7HighlightLoadPath, setQa7HighlightLoadPath] = useState(false);
+  const [qa7Explode, setQa7Explode] = useState(0);
+  const [qa7ToolZones, setQa7ToolZones] = useState(false);
+  const [qa7FlagArmDeg, setQa7FlagArmDeg] = useState(0);
+  const [qa7Audit, setQa7Audit] = useState<Qa7AuditReport | null>(null);
+  const [f1Hud, setF1Hud] = useState<F1FullFrameState>(() =>
+    computeF1FullFrame(0, '610', 'auto', [], DEFAULT_F1_M3_RPM)
+  );
   const [activeMount, setActiveMount] = useState<F1MountId | null>(null);
   const [auditReport, setAuditReport] = useState<F1CollisionAuditReport | null>(null);
   const [showAuditDetails, setShowAuditDetails] = useState(false);
@@ -107,9 +275,17 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
     controls: OrbitControls;
     mount: HTMLDivElement;
   } | null>(null);
-  const f1LastPresetRef = useRef<'f1Overview' | 'f1Top' | 'f1Side' | 'f1Intake' | 'f1Handover' | 'f1Exit' | 'custom'>('f1Overview');
+  const f1LastPresetRef = useRef<'f1Overview' | 'f1Top' | 'f1Side' | 'f1Intake' | 'f1Handover' | 'f1Exit' | 'f1Chassis' | 'f1Pcb' | 'f1Winch' | 'f1M3Side' | 'custom'>('f1Overview');
   const f1SimRef = useRef({
     t: 0,
+    belt: '610' as F1BeltVariant,
+    m4Config: 'B' as F1M4GearConfig,
+    m3Variant: 'original' as M3Variant,
+    m3ImpOpts: { ...DEFAULT_M3_IMPROVED_OPTS } as M3ImprovedOptions,
+    m3Rpm: DEFAULT_F1_M3_RPM as F1M3Rpm,
+    qa4BallCount: 9 as 9 | 12,
+    qa4ThroatWidth: M3_QA4_CONST.defaultThroatWidthMm as FunnelThroatWidthMm,
+    qa4PhaseMm: 0,
     mode: 'auto' as F1Mode,
     speed: 1,
     manualReleaseTimes: [] as number[],
@@ -256,6 +432,8 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
       const isF1 = mode === 'f1full';
       v22.root.visible = mode === 'v22clean' || isF1;
       v22.setF1HostMode(isF1);
+      v22.setLightweightFrame(isF1 && lightweightFrame);
+      v22.setWinchIsolate(isF1 && isolateWinch);
       v22.setShowShell(showShell);
       v22.setShowField(showField);
       v22.setShowEnvelope(showRepoEnv);
@@ -271,11 +449,19 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
     if (f1) {
       const isF1 = mode === 'f1full';
       f1.robotGroup.visible = isF1;
-      f1.trayGroup.visible = isF1;
-      f1.ballsGroup.visible = isF1;
+      f1.setWinchIsolate(isF1 && isolateWinch);
+      f1.trayGroup.visible = isF1 && !isolateWinch;
+      f1.ballsGroup.visible =
+        isF1 && !isolateWinch && (f1.m3Variant === 'original' || full9Active);
       f1.setXRay(xRayMode);
+      f1.setM3CoverVisible(m3CoverVisible);
       f1.setChuteStowed(f1Stowed);
+      f1.setQa6WireVisibility(qa6WireVis);
     }
+    full9CtrlRef.current.active = full9Active;
+    full9CtrlRef.current.playing = full9Playing;
+    full9CtrlRef.current.speed = full9Speed;
+    full9CtrlRef.current.scrubIdx = full9ScrubIdx;
     f1SimRef.current.mode = f1Mode;
     f1SimRef.current.speed = f1Speed;
     f1SimRef.current.chuteStowed = f1Stowed;
@@ -317,6 +503,13 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
     f1Mode,
     f1Speed,
     f1Stowed,
+    lightweightFrame,
+    isolateWinch,
+    m3CoverVisible,
+    full9Active,
+    full9Playing,
+    full9Speed,
+    full9ScrubIdx,
   ]);
 
   useEffect(() => {
@@ -423,7 +616,11 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
       key === 'f1Side' ||
       key === 'f1Intake' ||
       key === 'f1Handover' ||
-      key === 'f1Exit'
+      key === 'f1Exit' ||
+      key === 'f1Chassis' ||
+      key === 'f1Pcb' ||
+      key === 'f1Winch' ||
+      key === 'f1M3Side'
     ) {
       f1LastPresetRef.current = key;
     } else {
@@ -470,41 +667,694 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
       wheelAngleR: 0,
     });
     // Dùng ĐÚNG CÙNG phép quét dày ≥1000 mẫu đều + mốc đổi trạng thái như lúc load!
-    const report = runF1CollisionAudit(v22.root, f1);
+    const report = runF1CollisionAudit(v22.root, f1, undefined, f1SimRef.current.m3Rpm);
     f1.setChuteStowed(prevStow);
     setAuditReport(report);
     setShowAuditDetails(true);
     requestRenderRef.current();
   };
 
+  const applyFull9SnapshotToRobot = (f1: F1FullRobotHandle, snap: Full9Snapshot) => {
+    f1.applyM3ImprovedDynamics({
+      liftFrontMm: snap.frontRoller.liftMm,
+      liftAssistMm: snap.assistRoller.liftMm,
+      petAngleRad: snap.petAngleRad,
+      frontAngleRad: snap.frontRoller.angleRad,
+      assistAngleRad: snap.assistRoller.angleRad,
+      beltS: snap.beltS,
+      s3RockerAngleDeg: snap.s3AngleDeg,
+      gateExtMm: snap.gateExtMm,
+      balls: snap.balls,
+    });
+  };
+
+  const resetFull9Sim = (
+    rpm = f1SimRef.current.m3Rpm,
+    opts: M3ImprovedOptions = f1SimRef.current.m3ImpOpts,
+    autoPlay = true,
+    ballCount: 9 | 12 = f1SimRef.current.qa4BallCount,
+    throatWidth: FunnelThroatWidthMm = f1SimRef.current.qa4ThroatWidth,
+    phaseMm: number = f1SimRef.current.qa4PhaseMm
+  ) => {
+    f1SimRef.current.qa4BallCount = ballCount;
+    f1SimRef.current.qa4ThroatWidth = throatWidth;
+    f1SimRef.current.qa4PhaseMm = phaseMm;
+    setQa4BallCount(ballCount);
+    setQa4ThroatWidth(throatWidth);
+    setQa4PhaseMm(phaseMm);
+
+    const sim = createFull9SimState({
+      m3Rpm: rpm,
+      ballCount,
+      initialPhaseMm: phaseMm,
+      funnelThroatWidthMm: throatWidth,
+      crestHoodEnabled: true,
+      diverterGateEnabled: ballCount === 12,
+      stopAtFull9Plus3: ballCount === 12,
+      improvedOpts: opts,
+    });
+    full9Ref.current = sim;
+    const snap = captureFull9Snapshot(sim);
+    full9CtrlRef.current.active = true;
+    full9CtrlRef.current.playing = autoPlay;
+    full9CtrlRef.current.scrubIdx = null;
+    setFull9Active(true);
+    setFull9Playing(autoPlay);
+    setFull9ScrubIdx(null);
+    setFull9Snap(snap);
+    setFull9HistoryLen(sim.history.length);
+    setFull9Finished(false);
+    setFull9FinishReason('');
+    if (f1Ref.current && f1Ref.current.m3Variant === 'improved') {
+      f1Ref.current.ballsGroup.visible = animStateRef.current.mode === 'f1full' && !isolateWinch;
+      applyFull9SnapshotToRobot(f1Ref.current, snap);
+    }
+    requestRenderRef.current();
+  };
+
+  const handleResumeQa4Discharge = () => {
+    const sim = full9Ref.current;
+    if (!sim) return;
+    resumeFull9DischargeFromPause(sim);
+    full9CtrlRef.current.playing = true;
+    full9CtrlRef.current.scrubIdx = null;
+    setFull9ScrubIdx(null);
+    setFull9Playing(true);
+    setFull9Snap(captureFull9Snapshot(sim));
+    requestRenderRef.current();
+  };
+
+  const runQa4RpmSweep = () => {
+    if (qa4Sweeping) return;
+    setQa4Sweeping(true);
+    const rpms = [90, 95, 100, 105, 110, 120];
+    const results: typeof qa4SweepRows = [];
+    const tw = f1SimRef.current.qa4ThroatWidth;
+    const ph = f1SimRef.current.qa4PhaseMm;
+    const opts = f1SimRef.current.m3ImpOpts;
+    let idx = 0;
+    const runNext = () => {
+      if (idx >= rpms.length) {
+        setQa4SweepRows([...results]);
+        setQa4Sweeping(false);
+        return;
+      }
+      const rpm = rpms[idx++];
+      const s = createFull9SimState({
+        m3Rpm: rpm,
+        ballCount: 12,
+        initialPhaseMm: ph,
+        funnelThroatWidthMm: tw,
+        crestHoodEnabled: true,
+        diverterGateEnabled: true,
+        stopAtFull9Plus3: true,
+        improvedOpts: opts,
+      });
+      while (!s.finished && !s.awaitingDischargeResume && s.t < 31) {
+        stepFull9Sim(s, 0.05);
+      }
+      const sn = captureFull9Snapshot(s);
+      results.push({
+        rpm,
+        t1U: sn.firstInUTime,
+        t9U: sn.allNineInUTime,
+        inU: sn.inUCount,
+        clr: sn.exitedClearCount,
+        atG: sn.atGateExcessCount,
+        flung: sn.flungFarCount,
+        reS: sn.reSuckedCount,
+        drop: sn.droppedCount,
+        jam: sn.jammedCount,
+        rPen: sn.maxRigidPenMm,
+        jump: sn.maxTransitionJumpMm,
+        flex: sn.maxThroatFlexMm,
+      });
+      setQa4SweepRows([...results]);
+      window.setTimeout(runNext, 16);
+    };
+    window.setTimeout(runNext, 16);
+  };
+
+  const switchF1M3Rpm = (rpm: F1M3Rpm) => {
+    f1SimRef.current.m3Rpm = rpm;
+    f1SimRef.current.t = 0;
+    f1SimRef.current.manualReleaseTimes = [];
+    setF1M3Rpm(rpm);
+    setLoadInputs((prev) => ({ ...prev, m3Rpm: rpm }));
+    const initFrame = computeF1FullFrame(0, f1SimRef.current.belt, f1SimRef.current.mode, [], rpm);
+    setF1Hud(initFrame);
+    const v22 = v22Ref.current;
+    const f1 = f1Ref.current;
+    if (v22 && f1) {
+      f1.applyFrame(initFrame, f1SimRef.current.wheelAngle);
+      if (f1.m3Variant === 'improved' && full9CtrlRef.current.active) {
+        resetFull9Sim(rpm, f1SimRef.current.m3ImpOpts, true);
+      }
+      setAuditReport(runF1CollisionAudit(v22.root, f1, undefined, rpm));
+    }
+    requestRenderRef.current();
+  };
+
+  const switchF1Belt = (next: F1BeltVariant) => {
+    if (next === f1SimRef.current.belt && f1Ref.current?.variant === next) return;
+    const scene = sceneRef.current;
+    const v22 = v22Ref.current;
+    if (!scene || !v22) return;
+
+    const oldF1 = f1Ref.current;
+    if (oldF1) {
+      scene.remove(oldF1.robotGroup, oldF1.trayGroup, oldF1.ballsGroup, oldF1.qa5BarGroup);
+      oldF1.dispose();
+    }
+
+    const nextF1 = buildF1FullRobot(
+      next,
+      f1SimRef.current.m4Config,
+      f1SimRef.current.m3Variant,
+      f1SimRef.current.m3ImpOpts
+    );
+    const isF1 = animStateRef.current.mode === 'f1full';
+    nextF1.robotGroup.visible = isF1;
+    nextF1.setWinchIsolate(isF1 && isolateWinch);
+    nextF1.trayGroup.visible = isF1 && !isolateWinch;
+    nextF1.ballsGroup.visible =
+      isF1 && !isolateWinch && (nextF1.m3Variant === 'original' || full9CtrlRef.current.active);
+    nextF1.setXRay(xRayMode);
+    nextF1.setM3CoverVisible(m3CoverVisible);
+    nextF1.setChuteStowed(false);
+
+    f1SimRef.current.belt = next;
+    f1SimRef.current.t = 0;
+    f1SimRef.current.mode = 'auto';
+    f1SimRef.current.manualReleaseTimes = [];
+    f1SimRef.current.chuteStowed = false;
+
+    const rpm = f1SimRef.current.m3Rpm;
+    const initFrame = computeF1FullFrame(0, next, 'auto', [], rpm);
+    nextF1.applyFrame(initFrame, f1SimRef.current.wheelAngle);
+    nextF1.setQa5Visible(qa5CtrlRef.current.active || qa6PreviewQa5, qa5CtrlRef.current.barSection);
+    nextF1.setQa6WireVisibility(qa6WireVis);
+    nextF1.setQa7HighlightLoadPath(qa7HighlightLoadPath, qa7SelectedMount);
+    nextF1.setQa7Explode(qa7Explode, qa7SelectedMount ?? 'ALL');
+    nextF1.setQa7ToolZonesVisible(qa7ToolZones);
+    nextF1.setQa7FlagArmDeg(qa7FlagArmDeg);
+    scene.add(nextF1.robotGroup, nextF1.trayGroup, nextF1.ballsGroup, nextF1.qa5BarGroup);
+    f1Ref.current = nextF1;
+
+    setF1Belt(next);
+    setLoadInputs((prev) => ({ ...prev, variant: next }));
+    setF1Mode('auto');
+    setF1Stowed(false);
+    setF1Hud(initFrame);
+
+    v22.setF1HostMode(true);
+    v22.applyKinematics({
+      playing: false,
+      beltS: 0,
+      driveSpeed: 0,
+      turnRate: 0,
+      casterYawRad: 0,
+      chuteAngleDeg: 82,
+      flagArmDeg: 0,
+      mastExtMm: 0,
+      dischargePhase: 0,
+      explode: 0,
+      wheelAngleL: 0,
+      wheelAngleR: 0,
+    });
+    setAuditReport(runF1CollisionAudit(v22.root, nextF1, undefined, rpm));
+    requestRenderRef.current();
+  };
+
+  const switchF1M4Config = (
+    next: F1M4GearConfig,
+    nextM3Variant: M3Variant = f1SimRef.current.m3Variant,
+    nextImpOpts: M3ImprovedOptions = f1SimRef.current.m3ImpOpts,
+    forceRebuild = false
+  ) => {
+    const optsChanged =
+      nextImpOpts.wedgeClearanceMm !== f1SimRef.current.m3ImpOpts.wedgeClearanceMm ||
+      nextImpOpts.secondaryRatio !== f1SimRef.current.m3ImpOpts.secondaryRatio ||
+      nextImpOpts.tubeMaterial !== f1SimRef.current.m3ImpOpts.tubeMaterial;
+    if (
+      !forceRebuild &&
+      !optsChanged &&
+      next === f1SimRef.current.m4Config &&
+      f1Ref.current?.m4Config === next &&
+      nextM3Variant === f1SimRef.current.m3Variant
+    ) return;
+    const scene = sceneRef.current;
+    const v22 = v22Ref.current;
+    if (!scene || !v22) return;
+
+    const oldF1 = f1Ref.current;
+    if (oldF1) {
+      scene.remove(oldF1.robotGroup, oldF1.trayGroup, oldF1.ballsGroup, oldF1.qa5BarGroup);
+      oldF1.dispose();
+    }
+
+    const belt = f1SimRef.current.belt;
+    const rpm = f1SimRef.current.m3Rpm;
+    f1SimRef.current.m3ImpOpts = { ...nextImpOpts };
+    setM3ImpOpts({ ...nextImpOpts });
+
+    const nextF1 = buildF1FullRobot(
+      belt,
+      next,
+      nextM3Variant,
+      nextImpOpts,
+      f1SimRef.current.qa4ThroatWidth
+    );
+    nextF1.setM3CoverVisible(m3CoverVisible);
+    f1SimRef.current.m3Variant = nextM3Variant;
+    setF1M3Variant(nextM3Variant);
+
+    if (nextM3Variant === 'original') {
+      full9CtrlRef.current.active = false;
+      full9CtrlRef.current.playing = false;
+      full9CtrlRef.current.scrubIdx = null;
+      setFull9Active(false);
+      setFull9Playing(false);
+      setFull9ScrubIdx(null);
+    }
+
+    const isF1 = animStateRef.current.mode === 'f1full';
+    nextF1.robotGroup.visible = isF1;
+    nextF1.setWinchIsolate(isF1 && isolateWinch);
+    nextF1.trayGroup.visible = isF1 && !isolateWinch;
+    nextF1.ballsGroup.visible =
+      isF1 && !isolateWinch && (nextF1.m3Variant === 'original' || full9CtrlRef.current.active);
+    nextF1.setXRay(xRayMode);
+    nextF1.setChuteStowed(f1SimRef.current.chuteStowed);
+
+    const curFrame = computeF1FullFrame(
+      f1SimRef.current.t,
+      belt,
+      f1SimRef.current.mode,
+      f1SimRef.current.mode === 'load_hold' ? f1SimRef.current.manualReleaseTimes : undefined,
+      rpm
+    );
+    nextF1.applyFrame(curFrame, f1SimRef.current.wheelAngle);
+    if (nextM3Variant === 'improved') {
+      if (full9CtrlRef.current.active && optsChanged) {
+        const sim = createFull9SimState({
+          m3Rpm: rpm,
+          ballCount: f1SimRef.current.qa4BallCount,
+          initialPhaseMm: f1SimRef.current.qa4PhaseMm,
+          funnelThroatWidthMm: f1SimRef.current.qa4ThroatWidth,
+          crestHoodEnabled: true,
+          diverterGateEnabled: f1SimRef.current.qa4BallCount === 12,
+          stopAtFull9Plus3: f1SimRef.current.qa4BallCount === 12,
+          improvedOpts: nextImpOpts,
+        });
+        full9Ref.current = sim;
+        const snap = captureFull9Snapshot(sim);
+        setFull9Snap(snap);
+        setFull9HistoryLen(sim.history.length);
+        setFull9Finished(false);
+        setFull9FinishReason('');
+        setFull9ScrubIdx(null);
+        full9CtrlRef.current.scrubIdx = null;
+        applyFull9SnapshotToRobot(nextF1, snap);
+      } else if (!full9CtrlRef.current.active) {
+        nextF1.applyM3ImprovedDynamics({
+          liftFrontMm: 0,
+          liftAssistMm: 0,
+          petAngleRad: 0,
+          frontAngleRad: 0,
+          assistAngleRad: 0,
+          beltS: 0,
+          s3RockerAngleDeg: 40,
+        });
+      }
+    }
+    nextF1.setQa5Visible(qa5CtrlRef.current.active || qa6PreviewQa5, qa5CtrlRef.current.barSection);
+    nextF1.setQa6WireVisibility(qa6WireVis);
+    nextF1.setQa7HighlightLoadPath(qa7HighlightLoadPath, qa7SelectedMount);
+    nextF1.setQa7Explode(qa7Explode, qa7SelectedMount ?? 'ALL');
+    nextF1.setQa7ToolZonesVisible(qa7ToolZones);
+    nextF1.setQa7FlagArmDeg(qa7FlagArmDeg);
+    scene.add(nextF1.robotGroup, nextF1.trayGroup, nextF1.ballsGroup, nextF1.qa5BarGroup);
+    f1Ref.current = nextF1;
+    f1SimRef.current.m4Config = next;
+
+    setF1M4Config(next);
+    setMassM4Inputs((prev) => ({ ...prev, m4GearConfig: next }));
+    setLoadInputs((prev) => ({ ...prev, m4GearConfig: next }));
+    setAuditReport(runF1CollisionAudit(v22.root, nextF1, undefined, rpm));
+    requestRenderRef.current();
+  };
+
+  const switchF1M3Variant = (variant: M3Variant) => {
+    switchF1M4Config(f1SimRef.current.m4Config, variant, f1SimRef.current.m3ImpOpts);
+  };
+
+  const updateM3ImprovedOpts = (patch: Partial<M3ImprovedOptions>) => {
+    const next = { ...f1SimRef.current.m3ImpOpts, ...patch };
+    if (f1SimRef.current.m3Variant === 'improved') {
+      switchF1M4Config(f1SimRef.current.m4Config, 'improved', next, true);
+    } else {
+      f1SimRef.current.m3ImpOpts = next;
+      setM3ImpOpts(next);
+    }
+  };
+
+  const resetQa5RobotTransform = () => {
+    const f1 = f1Ref.current;
+    const v22 = v22Ref.current;
+    if (f1) {
+      f1.robotGroup.position.set(0, 0, 0);
+      f1.robotGroup.rotation.set(0, 0, 0);
+      f1.ballsGroup.position.set(0, 0, 0);
+      f1.ballsGroup.rotation.set(0, 0, 0);
+    }
+    if (v22) {
+      v22.root.position.set(0, 0, 0);
+      v22.root.rotation.set(0, 0, 0);
+    }
+  };
+
+  const applyQa5WorldTransform = (snap: Qa5Snapshot) => {
+    const f1 = f1Ref.current;
+    const v22 = v22Ref.current;
+    if (!f1 || !v22) return;
+    f1.applyQa5Pose(snap);
+    const pitchRad = (snap.pitchDeg * Math.PI) / 180;
+    const rollRad = (snap.rollDeg * Math.PI) / 180;
+    v22.root.position.set(0, snap.liftMm, 0);
+    v22.root.rotation.set(pitchRad, 0, rollRad);
+    f1.robotGroup.position.set(0, snap.liftMm, 0);
+    f1.robotGroup.rotation.set(pitchRad, 0, rollRad);
+  };
+
+  const restartQa5Sim = (patch: Partial<Qa5SimOptions> = {}, autoPlay = true) => {
+    const qc = qa5CtrlRef.current;
+    if (patch.barSection !== undefined) {
+      qc.barSection = patch.barSection;
+      setQa5BarSection(patch.barSection);
+    }
+    if (patch.targetLiftMm !== undefined) {
+      qc.targetLiftMm = patch.targetLiftMm;
+      setQa5TargetLift(patch.targetLiftMm);
+    }
+    if (patch.ballLoadCount !== undefined) {
+      qc.ballLoadCount = patch.ballLoadCount;
+      setQa5BallLoad(patch.ballLoadCount);
+    }
+    if (patch.ratchetEnabled !== undefined) {
+      qc.ratchetEnabled = patch.ratchetEnabled;
+      setQa5Ratchet(patch.ratchetEnabled);
+    }
+    if (patch.autoCutMode !== undefined) {
+      qc.autoCutMode = patch.autoCutMode;
+      setQa5AutoCut(patch.autoCutMode);
+    }
+    if (patch.test60sDroop !== undefined) {
+      qc.test60sDroop = patch.test60sDroop;
+      setQa5Test60s(patch.test60sDroop);
+    }
+    const sim = createQa5SimState({
+      barSection: qc.barSection,
+      targetLiftMm: qc.targetLiftMm,
+      ballLoadCount: qc.ballLoadCount,
+      ratchetEnabled: qc.ratchetEnabled,
+      autoCutMode: qc.autoCutMode,
+      autoCutSeed: Math.floor(Date.now() % 10000),
+      test60sDroop: qc.test60sDroop,
+    });
+    qa5Ref.current = sim;
+    qc.active = true;
+    qc.playing = autoPlay;
+    qc.scrubIdx = null;
+    setQa5Active(true);
+    setQa5Playing(autoPlay);
+    setQa5ScrubIdx(null);
+    const f1 = f1Ref.current;
+    const v22 = v22Ref.current;
+    if (f1 && v22) {
+      v22.setQa5MastOverride(true);
+      f1.setQa5Visible(true, qc.barSection);
+      f1.setChuteStowed(false);
+      const snap = captureQa5Snapshot(sim);
+      setQa5Snap(snap);
+      setQa5HistoryLen(sim.history.length);
+      applyQa5WorldTransform(snap);
+    }
+    requestRenderRef.current();
+  };
+
+  const handleOpenQa5 = () => {
+    setMode('f1full');
+    setIsolateWinch(false);
+    setActiveMount(null);
+    setShowM3Lab(false);
+    setShowLoadPanel(false);
+    setShowMassM4Panel(false);
+    setQa6Active(false);
+    setQa6PreviewQa5(false);
+    setQa7Active(false);
+    f1Ref.current?.setQa7HighlightLoadPath(false);
+    f1Ref.current?.setQa7Explode(0, 'ALL');
+    f1Ref.current?.setQa7ToolZonesVisible(false);
+    f1Ref.current?.setQa7FlagArmDeg(0);
+    setF1Stowed(false);
+    full9CtrlRef.current.active = false;
+    full9CtrlRef.current.playing = false;
+    setFull9Active(false);
+    setFull9Playing(false);
+    restartQa5Sim({}, true);
+    const f1 = f1Ref.current;
+    const v22 = v22Ref.current;
+    if (f1 && v22) {
+      setQa5Audit(auditQa5FullTravel(v22.root, f1, qa5CtrlRef.current.barSection));
+    }
+    cameraGoalRef.current = {
+      pos: new THREE.Vector3(460, 470, 560),
+      target: new THREE.Vector3(0, 340, -50),
+    };
+    requestRenderRef.current();
+  };
+
+  const handleCloseQa5 = () => {
+    qa5CtrlRef.current.active = false;
+    qa5CtrlRef.current.playing = false;
+    qa5CtrlRef.current.scrubIdx = null;
+    setQa5Active(false);
+    setQa5Playing(false);
+    setQa5ScrubIdx(null);
+    const f1 = f1Ref.current;
+    const v22 = v22Ref.current;
+    if (f1) f1.setQa5Visible(false);
+    if (v22) v22.setQa5MastOverride(false);
+    resetQa5RobotTransform();
+    goToPreset('f1Overview');
+    requestRenderRef.current();
+  };
+
+  const runQa6AuditNow = () => {
+    const f1 = f1Ref.current;
+    const v22 = v22Ref.current;
+    if (f1 && v22) {
+      setQa6Audit(auditQa6Electrical(v22.root, f1));
+      requestRenderRef.current();
+    }
+  };
+
+  const handleToggleQa6 = () => {
+    if (qa6Active) {
+      setQa6Active(false);
+      if (qa6PreviewQa5 && !qa5CtrlRef.current.active) {
+        setQa6PreviewQa5(false);
+        f1Ref.current?.setQa5Visible(false);
+      }
+      requestRenderRef.current();
+      return;
+    }
+    setMode('f1full');
+    setActiveMount(null);
+    setShowLoadPanel(false);
+    setShowMassM4Panel(false);
+    setShowM3Lab(false);
+    setQa7Active(false);
+    f1Ref.current?.setQa7HighlightLoadPath(false);
+    f1Ref.current?.setQa7Explode(0, 'ALL');
+    f1Ref.current?.setQa7ToolZonesVisible(false);
+    if (qa5CtrlRef.current.active) {
+      qa5CtrlRef.current.active = false;
+      qa5CtrlRef.current.playing = false;
+      setQa5Active(false);
+      setQa5Playing(false);
+      resetQa5RobotTransform();
+      v22Ref.current?.setQa5MastOverride(false);
+      f1Ref.current?.setQa5Visible(false);
+    }
+    setQa6Active(true);
+    setIsolateWinch(false);
+    goToPreset('f1Pcb');
+    runQa6AuditNow();
+  };
+
+  const runQa7AuditNow = () => {
+    const f1 = f1Ref.current;
+    const v22 = v22Ref.current;
+    if (f1 && v22) {
+      setQa7Audit(auditQa7Mounts(v22.root, f1));
+      requestRenderRef.current();
+    }
+  };
+
+  const resetQa7VisualState = () => {
+    setQa7HighlightLoadPath(false);
+    setQa7Explode(0);
+    setQa7ToolZones(false);
+    setQa7FlagArmDeg(0);
+    setQa7SelectedMount(null);
+    f1Ref.current?.setQa7HighlightLoadPath(false);
+    f1Ref.current?.setQa7Explode(0, 'ALL');
+    f1Ref.current?.setQa7ToolZonesVisible(false);
+    f1Ref.current?.setQa7FlagArmDeg(0);
+    requestRenderRef.current();
+  };
+
+  const handleToggleQa7 = () => {
+    if (qa7Active) {
+      setQa7Active(false);
+      resetQa7VisualState();
+      return;
+    }
+    setMode('f1full');
+    setActiveMount(null);
+    setShowLoadPanel(false);
+    setShowMassM4Panel(false);
+    setShowM3Lab(false);
+    setQa6Active(false);
+    if (qa6PreviewQa5 && !qa5CtrlRef.current.active) {
+      setQa6PreviewQa5(false);
+      f1Ref.current?.setQa5Visible(false);
+    }
+    if (qa5CtrlRef.current.active) {
+      qa5CtrlRef.current.active = false;
+      qa5CtrlRef.current.playing = false;
+      setQa5Active(false);
+      setQa5Playing(false);
+      resetQa5RobotTransform();
+      v22Ref.current?.setQa5MastOverride(false);
+      f1Ref.current?.setQa5Visible(false);
+    }
+    setQa7Active(true);
+    setQa7HighlightLoadPath(true);
+    setIsolateWinch(false);
+    f1Ref.current?.setQa7HighlightLoadPath(true, null);
+    runQa7AuditNow();
+  };
+
+  const handleSelectQa7Mount = (id: F1MountId | null) => {
+    setQa7SelectedMount(id);
+    f1Ref.current?.setQa7HighlightLoadPath(qa7HighlightLoadPath, id);
+    if (qa7Explode > 0) {
+      f1Ref.current?.setQa7Explode(qa7Explode, id ?? 'ALL');
+    }
+    if (id) {
+      const m = F1_MOUNT_META[id];
+      const tgt = new THREE.Vector3(...m.defaultFocus);
+      const off = new THREE.Vector3(...m.cameraOffset);
+      cameraGoalRef.current = {
+        pos: tgt.clone().add(off),
+        target: tgt,
+      };
+    } else {
+      goToPreset('f1Overview');
+    }
+    requestRenderRef.current();
+  };
+
+  const handleStartReal9BallTest = () => {
+    if (qa5CtrlRef.current.active) handleCloseQa5();
+    setMode('f1full');
+    setIsolateWinch(false);
+    setActiveMount(null);
+    setShowM3Lab(false);
+    setShowLoadPanel(false);
+    setShowMassM4Panel(false);
+    setF1Stowed(false);
+    if (f1SimRef.current.belt !== '610') {
+      f1SimRef.current.belt = '610';
+      setF1Belt('610');
+    }
+    if (f1SimRef.current.m3Variant !== 'improved' || !f1Ref.current || f1Ref.current.variant !== '610') {
+      switchF1M4Config(f1SimRef.current.m4Config, 'improved', f1SimRef.current.m3ImpOpts, true);
+    }
+    resetFull9Sim(f1SimRef.current.m3Rpm, f1SimRef.current.m3ImpOpts, true, 9);
+    goToPreset('f1Overview');
+  };
+
+  const handleStartReal12BallTest = () => {
+    if (qa5CtrlRef.current.active) handleCloseQa5();
+    setMode('f1full');
+    setIsolateWinch(false);
+    setActiveMount(null);
+    setShowM3Lab(false);
+    setShowLoadPanel(false);
+    setShowMassM4Panel(false);
+    setF1Stowed(false);
+    if (f1SimRef.current.belt !== '610') {
+      f1SimRef.current.belt = '610';
+      setF1Belt('610');
+    }
+    if (f1SimRef.current.m3Variant !== 'improved' || !f1Ref.current || f1Ref.current.variant !== '610') {
+      switchF1M4Config(f1SimRef.current.m4Config, 'improved', f1SimRef.current.m3ImpOpts, true);
+    }
+    resetFull9Sim(f1SimRef.current.m3Rpm, f1SimRef.current.m3ImpOpts, true, 12);
+    goToPreset('f1Overview');
+  };
+
+  const updateQa4ThroatWidth = (tw: FunnelThroatWidthMm) => {
+    f1SimRef.current.qa4ThroatWidth = tw;
+    setQa4ThroatWidth(tw);
+    if (f1SimRef.current.m3Variant === 'improved') {
+      switchF1M4Config(f1SimRef.current.m4Config, 'improved', f1SimRef.current.m3ImpOpts, true);
+    }
+  };
+
+  const selectQa4Rpm = (rpm: number) => {
+    f1SimRef.current.m3Rpm = rpm as F1M3Rpm;
+    setF1M3Rpm(rpm as F1M3Rpm);
+    if (full9CtrlRef.current.active) {
+      resetFull9Sim(rpm as F1M3Rpm, f1SimRef.current.m3ImpOpts, true, f1SimRef.current.qa4BallCount);
+    }
+  };
+
   const handleF1Restart = () => {
+    const { belt, m3Rpm } = f1SimRef.current;
     f1SimRef.current.mode = 'auto';
     f1SimRef.current.manualReleaseTimes = [];
     f1SimRef.current.t = 0;
     setF1Mode('auto');
     setF1Stowed(false);
     setPlaying(true);
-    setF1Hud(computeF1Frame(0, 'auto'));
+    setF1Hud(computeF1FullFrame(0, belt, 'auto', [], m3Rpm));
     requestRenderRef.current();
   };
 
   const handleF1LoadHold = () => {
+    const { belt, m3Rpm } = f1SimRef.current;
     f1SimRef.current.mode = 'load_hold';
     f1SimRef.current.manualReleaseTimes = [];
     f1SimRef.current.t = 0;
     setF1Mode('load_hold');
     setF1Stowed(false);
     setPlaying(true);
-    setF1Hud(computeF1Frame(0, 'load_hold'));
+    setF1Hud(computeF1FullFrame(0, belt, 'load_hold', [], m3Rpm));
     requestRenderRef.current();
   };
 
   const handleF1DischargeOne = () => {
+    const { belt, m3Rpm } = f1SimRef.current;
     f1SimRef.current.mode = 'load_hold';
     setF1Mode('load_hold');
     setF1Stowed(false);
     const curT = f1SimRef.current.t;
-    const baseT = Math.max(curT, F1_LOAD_COMPLETE_TIME);
+    const baseT = Math.max(curT, getF1FullTimings(belt, m3Rpm).loadCompleteTime);
     const rel = f1SimRef.current.manualReleaseTimes;
     if (rel.length >= 9) return;
     const lastStart = rel.length > 0 ? rel[rel.length - 1] : -Infinity;
@@ -532,6 +1382,7 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xe6ebf0);
     scene.fog = new THREE.Fog(0xe6ebf0, 1250, 3800);
+    sceneRef.current = scene;
 
     const width = mount.clientWidth || 1280;
     const height = mount.clientHeight || 720;
@@ -612,16 +1463,20 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
     v22Ref.current = v22;
 
     // Build F1 toàn xe 9-ball assembly + all 9 bolted mounts (M1–M4, S1–S5) in the exact same mm scene!
-    const f1 = buildF1FullRobot();
+    // Default belt: GT2 610×6 (305 răng, C=269 mm). Control: 672×6 (336 răng, C=300 mm).
+    const f1 = buildF1FullRobot(f1SimRef.current.belt, f1SimRef.current.m4Config, f1SimRef.current.m3Variant);
     f1.robotGroup.visible = isInitialF1;
     f1.trayGroup.visible = isInitialF1;
     f1.ballsGroup.visible = isInitialF1;
-    f1.applyFrame(computeF1Frame(0, 'auto'), 0);
-    scene.add(f1.robotGroup, f1.trayGroup, f1.ballsGroup);
+    f1.applyFrame(
+      computeF1FullFrame(0, f1SimRef.current.belt, 'auto', [], f1SimRef.current.m3Rpm),
+      0
+    );
+    scene.add(f1.robotGroup, f1.trayGroup, f1.ballsGroup, f1.qa5BarGroup);
     f1Ref.current = f1;
 
     // Run real dense world-transform collision audit (≥1000 uniform + transition timestamps) on load!
-    setAuditReport(runF1CollisionAudit(v22.root, f1));
+    setAuditReport(runF1CollisionAudit(v22.root, f1, undefined, f1SimRef.current.m3Rpm));
 
     const controls = new OrbitControls(camera, renderer.domElement);
     const initialPose = computeFittedPose('f1Overview', camera);
@@ -764,27 +1619,113 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
           }
         }
 
-        // Smooth kinematics for F1 toàn xe 9-ball assembly inside real V22 robot
+        // Smooth kinematics / real physics for F1 toàn xe 9-ball assembly inside real V22 robot
         const f1 = f1Ref.current;
         if (f1 && a.mode === 'f1full') {
           const fs = f1SimRef.current;
-          if (a.playing && !isSoftwareGl) {
-            fs.t += dt * fs.speed;
-            fs.wheelAngle += dt * fs.speed * 4.5;
-            if (fs.mode === 'auto' && fs.t > F1_AUTO_TOTAL_DURATION + 1.2) {
-              fs.t = 0; // tự lặp chu trình đầy đủ
+          const fc = full9CtrlRef.current;
+          const qc = qa5CtrlRef.current;
+          if (qc.active && qa5Ref.current) {
+            const qsim = qa5Ref.current;
+            let qSnap: Qa5Snapshot | null = null;
+            if (qc.scrubIdx !== null && qsim.history.length > 0) {
+              const idx = Math.max(0, Math.min(qsim.history.length - 1, qc.scrubIdx));
+              qSnap = qsim.history[idx];
+            } else {
+              if (qc.playing && !qsim.finished && !isSoftwareGl) {
+                stepQa5Sim(qsim, Math.min(0.05, dt) * qc.speed);
+                animating = !qsim.finished;
+              }
+              qSnap = captureQa5Snapshot(qsim);
             }
-            animating = true;
-          }
-          const st = computeF1Frame(
-            fs.t,
-            fs.mode,
-            fs.mode === 'load_hold' ? fs.manualReleaseTimes : undefined
-          );
-          f1.applyFrame(st, fs.wheelAngle);
-          if (now - fs.lastUiPush > 80 || isSoftwareGl) {
-            fs.lastUiPush = now;
-            setF1Hud(st);
+            if (qSnap) {
+              applyQa5WorldTransform(qSnap);
+              if (now - qc.lastUiPush > 80 || qsim.finished || isSoftwareGl) {
+                qc.lastUiPush = now;
+                setQa5Snap(qSnap);
+                setQa5HistoryLen(qsim.history.length);
+                if (qsim.finished && qc.playing) {
+                  qc.playing = false;
+                  setQa5Playing(false);
+                }
+              }
+            }
+          } else if (f1.m3Variant === 'improved') {
+            const sim = full9Ref.current;
+            if (fc.active && sim) {
+              let snap: Full9Snapshot | null = null;
+              if (fc.scrubIdx !== null && sim.history.length > 0) {
+                const idx = Math.max(0, Math.min(sim.history.length - 1, fc.scrubIdx));
+                snap = sim.history[idx];
+              } else {
+                if (fc.playing && !sim.finished && !sim.awaitingDischargeResume && !isSoftwareGl) {
+                  stepFull9Sim(sim, Math.min(0.05, dt) * fc.speed);
+                  animating = !sim.finished && !sim.awaitingDischargeResume;
+                }
+                snap = captureFull9Snapshot(sim);
+              }
+              if (snap) {
+                f1.applyM3ImprovedDynamics({
+                  liftFrontMm: snap.frontRoller.liftMm,
+                  liftAssistMm: snap.assistRoller.liftMm,
+                  petAngleRad: snap.petAngleRad,
+                  frontAngleRad: snap.frontRoller.angleRad,
+                  assistAngleRad: snap.assistRoller.angleRad,
+                  beltS: snap.beltS,
+                  s3RockerAngleDeg: snap.s3AngleDeg,
+                  gateExtMm: snap.gateExtMm,
+                  balls: snap.balls,
+                });
+                if (now - fc.lastUiPush > 80 || sim.finished || sim.awaitingDischargeResume || isSoftwareGl) {
+                  fc.lastUiPush = now;
+                  setFull9Snap(snap);
+                  setFull9HistoryLen(sim.history.length);
+                  if (sim.awaitingDischargeResume && fc.playing) {
+                    fc.playing = false;
+                    setFull9Playing(false);
+                  }
+                  if (sim.finished) {
+                    fc.playing = false;
+                    setFull9Playing(false);
+                    setFull9Finished(true);
+                    setFull9FinishReason(sim.finishReason);
+                  }
+                }
+              }
+            } else {
+              // Resting geometry pose for M3 Cải tiến (no fake old animation)
+              f1.applyM3ImprovedDynamics({
+                liftFrontMm: 0,
+                liftAssistMm: 0,
+                petAngleRad: 0,
+                frontAngleRad: 0,
+                assistAngleRad: 0,
+                beltS: 0,
+                s3RockerAngleDeg: 40,
+              });
+            }
+          } else {
+            const timings = getF1FullTimings(fs.belt, fs.m3Rpm);
+            if (a.playing && !isSoftwareGl) {
+              fs.t += dt * fs.speed;
+              fs.wheelAngle += dt * fs.speed * 4.5;
+              if (fs.mode === 'auto' && fs.t > timings.autoTotalDuration + 1.2) {
+                fs.t = 0; // tự lặp chu trình đầy đủ
+              }
+              animating = true;
+            }
+            const st = computeF1FullFrame(
+              fs.t,
+              fs.belt,
+              fs.mode,
+              fs.mode === 'load_hold' ? fs.manualReleaseTimes : undefined,
+              fs.m3Rpm
+            );
+            f1.applyFrame(st, fs.wheelAngle);
+            if (now - fs.lastUiPush > 80 || isSoftwareGl) {
+              fs.lastUiPush = now;
+              setF1Hud(st);
+            }
           }
         }
 
@@ -1036,7 +1977,7 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
       <div className="pointer-events-none absolute top-3 left-3 z-10 max-w-[330px] rounded-lg border border-slate-300/90 bg-[#F8FAFC]/95 px-3 py-2 text-[#0F172A] shadow-sm">
         <div className="text-xs font-semibold tracking-tight">
           {mode === 'f1full'
-            ? `F1 toàn xe · 9 bóng trên robot thật V22${xRayMode ? ' · Xem xuyên' : ''}${f1Stowed ? ' · S1 gập' : ''}`
+            ? `F1 toàn xe · ${f1Hud.beltCode}${xRayMode ? ' · Xem xuyên' : ''}${f1Stowed ? ' · S1 gập' : ''}`
             : mode === 'v22clean'
               ? `HG-1 V22 · Hốc bánh ±122 & Đường bóng Pure-U 1 dòng${
                   cutaway === 'longitudinal'
@@ -1053,7 +1994,7 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
         </div>
         <div className="mt-0.5 text-[10.5px] text-slate-600 tabular-nums">
           {mode === 'f1full'
-            ? '9 gá thực M1–M4, S1–S5 · U R60 dốc 9° · S3 1×MG90S · Khóa leo (Nước = FAIL) · Mô phỏng động học · chưa thử vật lý'
+            ? `M3 ${f1Hud.m3Rpm} RPM (v=${f1Hud.beltSpeedMmS.toFixed(0)} mm/s · nhịp ${f1Hud.pickIntervalS.toFixed(2)}s) · GT2-290 16T→40T · S3 1×MG90S · Mô phỏng động học`
             : mode === 'v22clean'
               ? 'B=244 (279/290) · GT2-608 (C=268, 66°) · v_r/v_b=1,122× · δ=4,0 mm · Pure-U 316 mm (3,1°–26,9°) · PASS-SỐ / CHƯA THỬ VẬT LÝ'
               : mode === 'partial16'
@@ -1075,8 +2016,923 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
         )}
       </div>
 
+      {/* Collapsible Lắp ráp & tải engineering panel */}
+      {mode === 'f1full' && showLoadPanel && (
+        <AssemblyLoadPanel
+          inputs={{ ...loadInputs, variant: f1Belt, m3Rpm: f1M3Rpm, m4GearConfig: f1M4Config }}
+          onChange={(next) => setLoadInputs(next)}
+          onM3RpmChange={switchF1M3Rpm}
+          onClose={() => setShowLoadPanel(false)}
+        />
+      )}
+
+      {/* Collapsible Khối lượng & Tời M4 engineering panel */}
+      {mode === 'f1full' && showMassM4Panel && (
+        <MassAndM4Panel
+          inputs={{ ...massM4Inputs, m4GearConfig: f1M4Config }}
+          lightweightFrame={lightweightFrame}
+          isolateWinch={isolateWinch}
+          onChange={(next) => {
+            if (next.m4GearConfig !== f1M4Config) switchF1M4Config(next.m4GearConfig);
+            setMassM4Inputs(next);
+          }}
+          onM4GearConfigChange={switchF1M4Config}
+          onToggleLightweightFrame={setLightweightFrame}
+          onFocusChassis={() => {
+            setIsolateWinch(false);
+            setActiveMount(null);
+            goToPreset('f1Chassis');
+          }}
+          onToggleIsolateWinch={() => {
+            setActiveMount(null);
+            setIsolateWinch((prev) => {
+              const next = !prev;
+              if (next) goToPreset('f1Winch');
+              else goToPreset('f1Overview');
+              return next;
+            });
+          }}
+          onClose={() => setShowMassM4Panel(false)}
+        />
+      )}
+
+      {/* QA5 Đu xà — Panel điều khiển & đo đạc vật lý toàn robot */}
+      {mode === 'f1full' && qa5Active && (
+        <Qa5ClimbPanel
+          snap={qa5Snap}
+          historyLen={qa5HistoryLen}
+          scrubIdx={qa5ScrubIdx}
+          playing={qa5Playing}
+          speed={qa5Speed}
+          barSection={qa5BarSection}
+          targetLiftMm={qa5TargetLift}
+          ballLoadCount={qa5BallLoad}
+          ratchetEnabled={qa5Ratchet}
+          autoCutMode={qa5AutoCut}
+          test60sDroop={qa5Test60s}
+          audit={qa5Audit}
+          onClose={handleCloseQa5}
+          onChangeOpts={(patch) => restartQa5Sim(patch, true)}
+          onTogglePlay={() => {
+            const next = !qa5CtrlRef.current.playing;
+            qa5CtrlRef.current.playing = next;
+            if (next) qa5CtrlRef.current.scrubIdx = null;
+            setQa5Playing(next);
+            if (next) setQa5ScrubIdx(null);
+            requestRenderRef.current();
+          }}
+          onRestart={() => restartQa5Sim({}, true)}
+          onPowerCut={() => {
+            if (qa5Ref.current) {
+              triggerQa5PowerCut(qa5Ref.current);
+              const snap = captureQa5Snapshot(qa5Ref.current);
+              setQa5Snap(snap);
+              setQa5HistoryLen(qa5Ref.current.history.length);
+              qa5CtrlRef.current.playing = true;
+              qa5CtrlRef.current.scrubIdx = null;
+              setQa5Playing(true);
+              setQa5ScrubIdx(null);
+              applyQa5WorldTransform(snap);
+              requestRenderRef.current();
+            }
+          }}
+          onChangeSpeed={(spd) => {
+            qa5CtrlRef.current.speed = spd;
+            setQa5Speed(spd);
+          }}
+          onScrub={(idx) => {
+            qa5CtrlRef.current.playing = false;
+            qa5CtrlRef.current.scrubIdx = idx;
+            setQa5Playing(false);
+            setQa5ScrubIdx(idx);
+            const s = qa5Ref.current?.history[idx];
+            if (s) {
+              setQa5Snap(s);
+              applyQa5WorldTransform(s);
+            }
+            requestRenderRef.current();
+          }}
+          onRunAudit={() => {
+            const f1 = f1Ref.current;
+            const v22 = v22Ref.current;
+            if (f1 && v22) {
+              setQa5Audit(auditQa5FullTravel(v22.root, f1, qa5CtrlRef.current.barSection));
+            }
+          }}
+        />
+      )}
+
+      {/* QA6 Điện & giữ dây — PCB, UBEC, W01..W08, Puly GT2/U-groove, Tang xoắn Ø24 */}
+      {mode === 'f1full' && qa6Active && (
+        <Qa6ElectricalPanel
+          m4Config={f1M4Config}
+          barSection={qa5BarSection}
+          routeVis={qa6WireVis}
+          showShell={showShell}
+          qa5PreviewVisible={qa6PreviewQa5}
+          audit={qa6Audit}
+          onClose={() => {
+            setQa6Active(false);
+            if (qa6PreviewQa5 && !qa5CtrlRef.current.active) {
+              setQa6PreviewQa5(false);
+              f1Ref.current?.setQa5Visible(false);
+            }
+            requestRenderRef.current();
+          }}
+          onToggleRoute={(id) => {
+            setQa6WireVis((prev) => {
+              const next = { ...prev, [id]: !prev[id] };
+              f1Ref.current?.setQa6WireVisibility(next);
+              requestRenderRef.current();
+              return next;
+            });
+          }}
+          onSetRoutePreset={(preset) => {
+            const next: Record<Qa6WireRouteId, boolean> = {
+              W01: preset === 'all' || preset === 'power',
+              W02: preset === 'all' || preset === 'power',
+              W03: preset === 'all' || preset === 'power',
+              W04: preset === 'all' || preset === 'power',
+              W05: preset === 'all' || preset === 'signal',
+              W06: preset === 'all' || preset === 'signal',
+              W07: preset === 'all' || preset === 'signal',
+              W08: preset === 'all' || preset === 'signal',
+            };
+            setQa6WireVis(next);
+            f1Ref.current?.setQa6WireVisibility(next);
+            requestRenderRef.current();
+          }}
+          onToggleShell={() => {
+            setShowShell((v) => !v);
+            requestRenderRef.current();
+          }}
+          onToggleQa5Preview={() => {
+            setQa6PreviewQa5((prev) => {
+              const next = !prev;
+              f1Ref.current?.setQa5Visible(next, qa5CtrlRef.current.barSection);
+              if (next) goToPreset('f1Winch');
+              requestRenderRef.current();
+              return next;
+            });
+          }}
+          onGoView={(view) => {
+            setActiveMount(null);
+            setIsolateWinch(view === 'f1Winch');
+            goToPreset(view);
+          }}
+          onRunAudit={runQa6AuditNow}
+        />
+      )}
+
+      {/* QA7 Gá 9 động cơ & servo — soi từng gá, tô đường nối khung, bung lắp, S4+S2 & kiểm 3D */}
+      {mode === 'f1full' && qa7Active && (
+        <Qa7MountsPanel
+          selectedMount={qa7SelectedMount}
+          highlightLoadPath={qa7HighlightLoadPath}
+          explodeAmount={qa7Explode}
+          toolZonesVisible={qa7ToolZones}
+          flagArmDeg={qa7FlagArmDeg}
+          audit={qa7Audit}
+          onClose={() => {
+            setQa7Active(false);
+            resetQa7VisualState();
+          }}
+          onSelectMount={handleSelectQa7Mount}
+          onToggleHighlight={() => {
+            setQa7HighlightLoadPath((prev) => {
+              const next = !prev;
+              f1Ref.current?.setQa7HighlightLoadPath(next, qa7SelectedMount);
+              requestRenderRef.current();
+              return next;
+            });
+          }}
+          onChangeExplode={(val) => {
+            setQa7Explode(val);
+            f1Ref.current?.setQa7Explode(val, qa7SelectedMount ?? 'ALL');
+            requestRenderRef.current();
+          }}
+          onToggleToolZones={() => {
+            setQa7ToolZones((prev) => {
+              const next = !prev;
+              f1Ref.current?.setQa7ToolZonesVisible(next);
+              requestRenderRef.current();
+              return next;
+            });
+          }}
+          onChangeFlagArmDeg={(deg) => {
+            setQa7FlagArmDeg(deg);
+            f1Ref.current?.setQa7FlagArmDeg(deg);
+            requestRenderRef.current();
+          }}
+          onRunAudit={runQa7AuditNow}
+        />
+      )}
+
+      {/* Thử M3 · Mặt cắt 2D vật lý độc lập + đối chiếu Gốc vs Cải tiến trên xe 3D */}
+      {mode === 'f1full' && showM3Lab && (
+        <M3TestLabPanel
+          m3Variant={f1M3Variant}
+          m3ImprovedOpts={m3ImpOpts}
+          m3Rpm={f1M3Rpm}
+          m3CoverVisible={m3CoverVisible}
+          onVariantChange={switchF1M3Variant}
+          onImprovedOptsChange={updateM3ImprovedOpts}
+          onToggleCover={() => setM3CoverVisible((v) => !v)}
+          onFocusM3Side={() => {
+            setIsolateWinch(false);
+            setActiveMount(null);
+            goToPreset('f1M3Side');
+          }}
+          onStartFull9Test={handleStartReal9BallTest}
+          onClose={() => setShowM3Lab(false)}
+        />
+      )}
+
+      {/* Bảng kiểm tra THẬT 9 bóng & thông số cơ khí cho M3 Cải tiến (KHÔNG backdrop-filter, KHÔNG chấm nhấp nháy) */}
+      {mode === 'f1full' && f1M3Variant === 'improved' && !showM3Lab && (() => {
+        const cmpRatios = compareSecondaryRatios(f1M3Rpm);
+        const frontMass = computeRollerMassBreakdown('front', m3ImpOpts.tubeMaterial, m3ImpOpts.secondaryRatio);
+        const assistMass = computeRollerMassBreakdown('assist', m3ImpOpts.tubeMaterial, m3ImpOpts.secondaryRatio);
+        const petAudit = auditPetFlapTrajectory(m3ImpOpts.wedgeClearanceMm);
+        const petProps = getPetFlapProperties(m3ImpOpts.wedgeClearanceMm);
+        const m3Audit = auditReport?.m3ImprovedAudit;
+        const S3_LABEL: Record<Full9Snapshot['s3Phase'], string> = {
+          holding_all: 'Giữ gom đủ 9 quả trong U',
+          paused_full9: 'TẠM DỪNG XEM: 9 trong U + 3 dư ngoài cửa',
+          wait_discharge: 'Đủ 9 · ổn định trước xả',
+          release_one: 'MG90S −40°: xả 1 quả',
+          reset_catch: 'MG90S +40°: đón quả kế',
+          draining: 'Đã rời U · đang chảy xuống khay',
+          done: 'Đã xong 9/9 trong khay',
+        };
+        const is12Run = (full9Active ? full9Snap?.ballCount : qa4BallCount) === 12;
+        const isTrueDone =
+          full9Snap !== null &&
+          full9Snap.flatInTrayCount === 9 &&
+          full9Snap.stackedInTrayCount === 0 &&
+          (!is12Run ||
+            (full9Snap.exitedClearCount === 3 &&
+              full9Snap.flungFarCount === 0 &&
+              full9Snap.reSuckedCount === 0)) &&
+          full9Snap.s3Phase === 'done';
+        const hasStoppedIncomplete =
+          full9Finished && full9Snap !== null && !isTrueDone;
+        const hasAnyIssue =
+          full9Snap !== null &&
+          (full9Snap.jammedCount > 0 ||
+            full9Snap.rolledBackCount > 0 ||
+            full9Snap.droppedCount > 0 ||
+            full9Snap.flungFarCount > 0 ||
+            full9Snap.reSuckedCount > 0 ||
+            full9Snap.stackedInTrayCount > 0 ||
+            hasStoppedIncomplete);
+        return (
+          <div className="absolute top-2.5 right-2.5 z-20 w-[332px] max-h-[82vh] overflow-y-auto rounded-lg border border-slate-300 bg-[#F8FAFC] px-2.5 py-2 text-[10px] text-[#0F172A] shadow-md tabular-nums">
+            <div className="flex items-center justify-between gap-1">
+              <div className="font-semibold text-emerald-900">
+                {is12Run ? 'Chế độ 12 bóng · QA4' : 'M3 Cải tiến · 9 bóng (QA3)'}
+              </div>
+              <button
+                onClick={() => switchF1M3Variant('original')}
+                className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[9px] font-medium text-slate-700 hover:bg-slate-100"
+              >
+                Về M3 Gốc
+              </button>
+            </div>
+
+            {/* Config toggles (cơ khí đồng bộ 3D + vật lý) */}
+            <div className="mt-1.5 grid grid-cols-3 gap-1 text-[9px]">
+              <div className="rounded border border-slate-200 bg-white p-1">
+                <div className="text-slate-500">Nêm đáy</div>
+                <div className="mt-0.5 flex gap-0.5">
+                  {([0.5, 1.0] as const).map((c) => (
+                    <button
+                      key={c}
+                      onClick={() => updateM3ImprovedOpts({ wedgeClearanceMm: c })}
+                      className={`flex-1 rounded py-0.5 font-mono font-semibold ${
+                        m3ImpOpts.wedgeClearanceMm === c
+                          ? 'bg-emerald-700 text-white'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                      }`}
+                    >
+                      {c.toFixed(1)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="rounded border border-slate-200 bg-white p-1">
+                <div className="text-slate-500">Đai phụ</div>
+                <div className="mt-0.5 flex gap-0.5">
+                  {(['38_16', '32_16'] as const).map((r) => (
+                    <button
+                      key={r}
+                      onClick={() => updateM3ImprovedOpts({ secondaryRatio: r })}
+                      className={`flex-1 rounded py-0.5 font-mono font-semibold ${
+                        m3ImpOpts.secondaryRatio === r
+                          ? 'bg-[#1D4ED8] text-white'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                      }`}
+                    >
+                      {r === '38_16' ? '38/16' : '32/16'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="rounded border border-slate-200 bg-white p-1">
+                <div className="text-slate-500">Trục ống</div>
+                <div className="mt-0.5 flex gap-0.5">
+                  {(['alu', 'steel'] as const).map((m) => (
+                    <button
+                      key={m}
+                      onClick={() => updateM3ImprovedOpts({ tubeMaterial: m })}
+                      className={`flex-1 rounded py-0.5 font-semibold ${
+                        m3ImpOpts.tubeMaterial === m
+                          ? 'bg-slate-800 text-white'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                      }`}
+                    >
+                      {m === 'alu' ? 'Nhôm' : 'Thép'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* QA4 RPM / Họng phễu / Pha đầu */}
+            <div className="mt-1 space-y-1 text-[8.8px]">
+              <div className="flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-1">
+                <span className="shrink-0 text-slate-500">RPM:</span>
+                <div className="flex flex-1 gap-0.5 font-mono">
+                  {[90, 95, 100, 105, 110, 120].map((r) => (
+                    <button
+                      key={r}
+                      onClick={() => selectQa4Rpm(r)}
+                      className={`flex-1 rounded py-0.5 font-bold ${
+                        f1M3Rpm === r
+                          ? 'bg-slate-900 text-white'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                      }`}
+                    >
+                      {r}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-1">
+                <div className="flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-0.5">
+                  <span className="shrink-0 text-slate-500">Họng:</span>
+                  <div className="flex flex-1 gap-0.5 font-mono">
+                    {([47, 48, 49] as const).map((tw) => (
+                      <button
+                        key={tw}
+                        onClick={() => updateQa4ThroatWidth(tw)}
+                        className={`flex-1 rounded py-0.5 font-semibold ${
+                          qa4ThroatWidth === tw
+                            ? 'bg-teal-700 text-white'
+                            : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                        }`}
+                      >
+                        {tw}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-0.5">
+                  <span className="shrink-0 text-slate-500">Pha:</span>
+                  <div className="flex flex-1 gap-0.5 font-mono">
+                    {[0, 30, 60].map((ph) => (
+                      <button
+                        key={ph}
+                        onClick={() => {
+                          setQa4PhaseMm(ph);
+                          f1SimRef.current.qa4PhaseMm = ph;
+                        }}
+                        className={`flex-1 rounded py-0.5 font-semibold ${
+                          qa4PhaseMm === ph
+                            ? 'bg-indigo-700 text-white'
+                            : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                        }`}
+                      >
+                        +{ph}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Primary CTAs: keep QA3 9-ball control + prominent QA4 12-ball */}
+            <div className="mt-1.5 grid grid-cols-2 gap-1">
+              <button
+                onClick={handleStartReal9BallTest}
+                className={`flex items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-[10px] font-bold ${
+                  full9Active && qa4BallCount === 9
+                    ? 'border-emerald-800 bg-emerald-700 text-white'
+                    : 'border-emerald-600 bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
+                }`}
+              >
+                <Play size={11} />
+                <span>9 bóng (QA3)</span>
+              </button>
+              <button
+                onClick={handleStartReal12BallTest}
+                className={`flex items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-[10.5px] font-bold ${
+                  full9Active && qa4BallCount === 12
+                    ? 'border-sky-900 bg-sky-700 text-white'
+                    : 'border-sky-700 bg-sky-600 text-white hover:bg-sky-700'
+                }`}
+              >
+                <Play size={11} />
+                <span>Thử 12 bóng</span>
+              </button>
+            </div>
+
+            {/* Inspection pause resume button */}
+            {full9Snap?.awaitingDischargeResume && (
+              <button
+                onClick={handleResumeQa4Discharge}
+                className="mt-1.5 flex w-full items-center justify-center gap-1.5 rounded-md bg-amber-600 px-2.5 py-1.5 text-[10.5px] font-bold text-white hover:bg-amber-700"
+              >
+                <Play size={12} />
+                <span>Tiếp tục xả S3 (9 quả trong U)</span>
+              </button>
+            )}
+
+            {/* Real 9/12-ball live playback, scrub & honest metrics */}
+            {full9Active && full9Snap && (
+              <div className="mt-1.5 space-y-1.5 border-t border-slate-200 pt-1.5">
+                <div className="flex items-center justify-between gap-1">
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => {
+                        if (full9Finished && full9ScrubIdx === null) {
+                          resetFull9Sim(f1M3Rpm, m3ImpOpts, true);
+                          return;
+                        }
+                        if (full9ScrubIdx !== null) {
+                          setFull9ScrubIdx(null);
+                          full9CtrlRef.current.scrubIdx = null;
+                        }
+                        setFull9Playing((p) => !p);
+                      }}
+                      className="flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[9.5px] font-semibold hover:bg-slate-100"
+                    >
+                      {full9Playing ? <Pause size={10} /> : <Play size={10} />}
+                      <span>{full9Playing ? 'Dừng' : 'Chạy'}</span>
+                    </button>
+                    <button
+                      onClick={() => resetFull9Sim(f1M3Rpm, m3ImpOpts, false)}
+                      className="rounded border border-slate-300 bg-white p-0.5 hover:bg-slate-100"
+                      title="Đặt lại t=0"
+                    >
+                      <RotateCcw size={11} />
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-0.5 font-mono text-[8.5px]">
+                    {[0.1, 0.25, 0.5, 1, 2].map((sp) => (
+                      <button
+                        key={sp}
+                        onClick={() => setFull9Speed(sp)}
+                        className={`rounded border px-1 py-0.5 ${
+                          full9Speed === sp
+                            ? 'border-slate-900 bg-slate-900 text-white'
+                            : 'border-slate-200 bg-white text-slate-600'
+                        }`}
+                      >
+                        {sp}×
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Scrub slider over real recorded snapshots */}
+                {full9HistoryLen > 1 && (
+                  <div>
+                    <div className="flex justify-between font-mono text-[8.5px] text-slate-600">
+                      <span>Tua lịch sử ({full9ScrubIdx !== null ? 'đang tua' : 'trực tiếp'})</span>
+                      <span>
+                        t={full9Snap.t.toFixed(2)}s · S3 {full9Snap.s3AngleDeg.toFixed(0)}°
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={full9HistoryLen - 1}
+                      value={full9ScrubIdx !== null ? full9ScrubIdx : full9HistoryLen - 1}
+                      onChange={(e) => {
+                        const idx = Number(e.target.value);
+                        setFull9Playing(false);
+                        full9CtrlRef.current.playing = false;
+                        setFull9ScrubIdx(idx);
+                        full9CtrlRef.current.scrubIdx = idx;
+                        const hSnap = full9Ref.current?.history[idx];
+                        if (hSnap) setFull9Snap(hSnap);
+                        requestRenderRef.current();
+                      }}
+                      className="w-full accent-emerald-700"
+                    />
+                  </div>
+                )}
+
+                {/* Real ball counts — tách riêng Sân/Thu và Thang, chỉ đếm Ra khay khi thực sự vào khay */}
+                <div className="grid grid-cols-5 gap-1 text-center text-[8.5px]">
+                  <div className="rounded bg-slate-100 py-0.5">
+                    <div className="text-slate-600">Sân/Thu</div>
+                    <div className="font-mono text-[11px] font-bold text-slate-900">{full9Snap.inFieldCount}</div>
+                  </div>
+                  <div className="rounded bg-sky-50 py-0.5">
+                    <div className="text-sky-700">Thang</div>
+                    <div className="font-mono text-[11px] font-bold text-sky-900">{full9Snap.inElevatorCount}</div>
+                  </div>
+                  <div className="rounded bg-indigo-50 py-0.5">
+                    <div className="text-indigo-700">Máng U</div>
+                    <div className="font-mono text-[11px] font-bold text-indigo-900">{full9Snap.inUCount}</div>
+                  </div>
+                  <div className="rounded bg-amber-50 py-0.5">
+                    <div className="text-amber-700">Máng S1</div>
+                    <div className="font-mono text-[11px] font-bold text-amber-900">{full9Snap.inChuteOrFallCount}</div>
+                  </div>
+                  <div className={`rounded py-0.5 ${isTrueDone ? 'bg-emerald-100' : 'bg-emerald-50'}`}>
+                    <div className="text-emerald-700">Khay</div>
+                    <div className="font-mono text-[11px] font-bold text-emerald-900">{full9Snap.settledInTrayCount}/9</div>
+                  </div>
+                </div>
+
+                {/* QA3 trace counters: qua S3, rời S1, nằm phẳng, chồng tầng 2 */}
+                <div className="grid grid-cols-4 gap-1 text-center font-mono text-[8.2px]">
+                  <div className="rounded bg-indigo-50 py-0.5 text-indigo-900">
+                    S3: {full9Snap.passedS3Count}/9
+                  </div>
+                  <div className="rounded bg-amber-50 py-0.5 text-amber-900">
+                    Rời S1: {full9Snap.leftS1Count}/9
+                  </div>
+                  <div className={`rounded py-0.5 ${isTrueDone ? 'bg-emerald-100 font-bold text-emerald-900' : 'bg-emerald-50 text-emerald-800'}`}>
+                    Phẳng: {full9Snap.flatInTrayCount}/9
+                  </div>
+                  <div className={`rounded py-0.5 ${full9Snap.stackedInTrayCount > 0 ? 'bg-amber-200 font-bold text-amber-950' : 'bg-slate-100 text-slate-600'}`}>
+                    Chồng: {full9Snap.stackedInTrayCount}
+                  </div>
+                </div>
+
+                {/* QA4 12-ball honest counters: nhận / đang lên / thoát hẳn / ở cửa / văng xa / ID 3 quả dư */}
+                {is12Run && (
+                  <div className="space-y-1">
+                    <div className="grid grid-cols-5 gap-1 text-center font-mono text-[7.9px]">
+                      <div className="rounded bg-sky-50 py-0.5 text-sky-900">
+                        Nhận: <b>{full9Snap.acceptedTotalCount}/9</b>
+                      </div>
+                      <div className="rounded bg-cyan-50 py-0.5 text-cyan-900">
+                        Lên: <b>{full9Snap.inAcceptedElevCount}</b>
+                      </div>
+                      <div className={`rounded py-0.5 ${full9Snap.exitedClearCount === 3 && full9Snap.flungFarCount === 0 ? 'bg-emerald-100 text-emerald-900' : 'bg-emerald-50 text-emerald-900'}`}>
+                        Thoát: <b>{full9Snap.exitedClearCount}/3</b>
+                      </div>
+                      <div className={`rounded py-0.5 ${full9Snap.atGateExcessCount > 0 ? 'bg-amber-100 text-amber-900 font-bold' : 'bg-slate-100 text-slate-600'}`}>
+                        Cửa: {full9Snap.atGateExcessCount}
+                      </div>
+                      <div className={`rounded py-0.5 ${full9Snap.flungFarCount > 0 ? 'bg-red-200 text-red-950 font-bold' : 'bg-slate-100 text-slate-600'}`}>
+                        Văng: {full9Snap.flungFarCount}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-1 rounded bg-white px-1.5 py-0.5 font-mono text-[7.9px] border border-slate-200">
+                      <span>Cửa trượt: <b>{full9Snap.gateExtMm.toFixed(0)}/{full9Snap.gateMaxExtMm}mm</b> ({full9Snap.gateLatchTripped ? 'ĐÓNG' : 'THU'})</span>
+                      <span>Dư: <b>{full9Snap.excessBallIds.length > 0 ? full9Snap.excessBallIds.map((id) => `#${id}`).join(', ') : '—'}</b></span>
+                      <span>Má: <b>{full9Snap.maxThroatFlexMm.toFixed(2)}mm</b></span>
+                    </div>
+                    <div className="flex flex-wrap gap-0.5 font-mono text-[7.6px]">
+                      {full9Snap.balls.map((b) => {
+                        const cls = b.flungFar || b.reSucked
+                          ? 'bg-red-200 text-red-950 font-bold'
+                          : b.stage === 'in_u'
+                            ? 'bg-indigo-100 text-indigo-900'
+                            : b.stage === 'in_tray'
+                              ? 'bg-emerald-100 text-emerald-900'
+                              : b.exitedClear
+                                ? 'bg-amber-100 text-amber-900'
+                                : b.stage === 'excess_outside'
+                                  ? 'bg-amber-200 text-amber-950'
+                                  : 'bg-slate-100 text-slate-700';
+                        const tag = b.flungFar
+                          ? '!'
+                          : b.reSucked
+                            ? 'H'
+                            : b.stage === 'in_u'
+                              ? 'U'
+                              : b.stage === 'in_tray'
+                                ? 'K'
+                                : b.exitedClear
+                                  ? 'T'
+                                  : b.stage === 'excess_outside'
+                                    ? 'C'
+                                    : b.stage === 'elevator'
+                                      ? '↑'
+                                      : b.stage === 'chute_fall'
+                                        ? '↓'
+                                        : '·';
+                        return (
+                          <span key={b.id} className={`rounded px-1 py-0.5 ${cls}`} title={`#${b.id}: ${b.stage} (${b.x.toFixed(0)},${b.z.toFixed(0)})`}>
+                            {b.id}{tag}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Error counters */}
+                <div className="grid grid-cols-5 gap-1 text-center font-mono text-[8px]">
+                  <div className="rounded bg-slate-100 py-0.5 text-slate-700">
+                    Vào:{full9Snap.enteredCount}
+                  </div>
+                  <div className={`rounded py-0.5 ${full9Snap.reSuckedCount > 0 ? 'bg-red-100 font-bold text-red-900' : 'bg-slate-100 text-slate-600'}`}>
+                    Hút lại:{full9Snap.reSuckedCount}
+                  </div>
+                  <div className={`rounded py-0.5 ${full9Snap.jammedCount > 0 ? 'bg-red-100 font-bold text-red-900' : 'bg-slate-100 text-slate-600'}`}>
+                    Kẹt:{full9Snap.jammedCount}
+                  </div>
+                  <div className={`rounded py-0.5 ${full9Snap.rolledBackCount > 0 ? 'bg-amber-100 font-bold text-amber-900' : 'bg-slate-100 text-slate-600'}`}>
+                    Lăn:{full9Snap.rolledBackCount}
+                  </div>
+                  <div className={`rounded py-0.5 ${full9Snap.droppedCount > 0 ? 'bg-red-100 font-bold text-red-900' : 'bg-slate-100 text-slate-600'}`}>
+                    Rơi:{full9Snap.droppedCount}
+                  </div>
+                </div>
+
+                {/* Honest status & contact metrics */}
+                <div className={`rounded border p-1.5 font-mono text-[8.3px] leading-snug ${
+                  isTrueDone
+                    ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
+                    : hasAnyIssue
+                      ? 'border-amber-300 bg-amber-50 text-amber-950'
+                      : 'border-slate-200 bg-white text-slate-700'
+                }`}>
+                  <div className="font-sans font-semibold text-slate-900">
+                    {S3_LABEL[full9Snap.s3Phase]} · S1 ray +{full9Snap.s1RailYawDeg}°
+                    {full9Snap.allNineInUTime !== null && ` (đủ 9U @ ${full9Snap.allNineInUTime.toFixed(2)}s)`}
+                  </div>
+                  {full9FinishReason && (
+                    <div className={`mt-0.5 font-sans font-medium ${isTrueDone ? 'text-emerald-900' : 'text-red-800'}`}>
+                      {full9FinishReason}
+                    </div>
+                  )}
+                  {hasStoppedIncomplete && !full9FinishReason && (
+                    <div className="mt-0.5 font-sans font-medium text-red-800">
+                      Dừng chưa đủ 9/9 vào khay — kiểm tra kẹt/chồng/rơi.
+                    </div>
+                  )}
+                  <div className="mt-1 grid grid-cols-2 gap-x-2">
+                    <span>
+                      Xuyên cứng:{' '}
+                      <b className={full9Snap.maxRigidPenMm > 1 ? 'text-red-700' : ''}>
+                        {full9Snap.maxRigidPenMm.toFixed(2)}mm
+                      </b>
+                    </span>
+                    <span>
+                      Chốt S3:{' '}
+                      <b className={full9Snap.maxPinPenMm > 0.8 ? 'text-red-700' : ''}>
+                        {full9Snap.maxPinPenMm.toFixed(2)}mm
+                      </b>
+                    </span>
+                    <span>PET: <b>{full9Snap.maxPetPenMm.toFixed(2)}mm</b></span>
+                    <span>
+                      Bóng–bóng:{' '}
+                      <b className={full9Snap.maxBallBallPenMm > 1.2 ? 'text-amber-800' : ''}>
+                        {full9Snap.maxBallBallPenMm.toFixed(2)}mm
+                      </b>
+                    </span>
+                    <span>
+                      Nhảy chuyển:{' '}
+                      <b className={full9Snap.maxTransitionJumpMm > 2.5 ? 'text-amber-800' : ''}>
+                        {full9Snap.maxTransitionJumpMm.toFixed(2)}mm
+                      </b>
+                    </span>
+                    <span>Đai sai: <b>{full9Snap.secondaryBeltPose.lengthErrorMm.toFixed(2)}mm</b></span>
+                  </div>
+                  <div className="mt-0.5 truncate" title={full9Snap.maxRigidPenSource}>
+                    Nguồn cứng: <span className="text-slate-600">{full9Snap.maxRigidPenSource || '—'}</span>
+                  </div>
+                  <div className="mt-0.5 truncate" title={full9Snap.maxTransitionJumpPair}>
+                    Cặp nhảy max: <span className="text-slate-600">{full9Snap.maxTransitionJumpPair || '—'}</span>
+                  </div>
+                  <div className="mt-0.5 truncate" title={full9Snap.minGapPair}>
+                    Khe min:{' '}
+                    <b className={full9Snap.minGapMm < 0 ? 'text-amber-800' : 'text-emerald-800'}>
+                      {full9Snap.minGapMm.toFixed(2)}mm
+                    </b>{' '}
+                    ({full9Snap.minGapPair})
+                  </div>
+                  <div className="mt-0.5">
+                    PET góc: <b>{((full9Snap.petAngleRad * 180) / Math.PI).toFixed(1)}°</b> · Tăng đai Y=<b>{full9Snap.secondaryBeltPose.idlerY.toFixed(1)}</b>
+                    {full9Snap.firstInUTime !== null && ` · t1U=${full9Snap.firstInUTime.toFixed(2)}s`}
+                    {!full9Snap.secondaryBeltPose.valid && (
+                      <span className="ml-1 font-sans font-bold text-red-700">(!)</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Real browser RPM sweep table (90..120 rpm on QA4 solver) */}
+            <div className="mt-1.5 border-t border-slate-200 pt-1">
+              <div className="flex items-center justify-between gap-1">
+                <span className="font-semibold text-slate-800">Quét RPM 90–120 (12 bóng)</span>
+                <button
+                  onClick={runQa4RpmSweep}
+                  disabled={qa4Sweeping}
+                  className="rounded border border-sky-600 bg-sky-50 px-1.5 py-0.5 text-[8.8px] font-bold text-sky-900 hover:bg-sky-100 disabled:opacity-50"
+                >
+                  {qa4Sweeping ? 'Đang quét…' : 'Quét thật'}
+                </button>
+              </div>
+              {qa4SweepRows.length > 0 && (
+                <div className="mt-1 overflow-x-auto rounded border border-slate-200 bg-white">
+                  <table className="w-full text-center font-mono text-[7.8px]">
+                    <thead className="bg-slate-100 text-slate-600">
+                      <tr>
+                        <th className="py-0.5">RPM</th>
+                        <th>t1U</th>
+                        <th>t9U</th>
+                        <th>U</th>
+                        <th>Dư</th>
+                        <th>Văng</th>
+                        <th>Hút</th>
+                        <th>Xuyên</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {qa4SweepRows.map((r) => (
+                        <tr key={r.rpm} className="border-t border-slate-100">
+                          <td className="py-0.5 font-bold">{r.rpm}</td>
+                          <td>{r.t1U ?? '—'}</td>
+                          <td>{r.t9U ?? '—'}</td>
+                          <td className={r.inU === 9 ? 'text-emerald-800 font-bold' : 'text-red-700'}>{r.inU}</td>
+                          <td className={r.clr === 3 && r.flung === 0 ? 'text-emerald-800 font-bold' : 'text-amber-700'}>{r.clr}/3</td>
+                          <td className={r.flung > 0 ? 'text-red-700 font-bold' : ''}>{r.flung}</td>
+                          <td className={r.reS > 0 ? 'text-red-700 font-bold' : ''}>{r.reS}</td>
+                          <td>{r.rPen.toFixed(2)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            {/* Always-visible compact collision scan summary */}
+            <div className="mt-1.5 border-t border-slate-200 pt-1">
+              <div className="flex items-center justify-between gap-1">
+                <div className="flex items-center gap-1">
+                  <span className="font-semibold text-slate-800">
+                    Quét ({auditReport?.totalDynamicSamples ?? 0} mẫu)
+                  </span>
+                  {auditReport && (
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-[8.5px] font-bold ${
+                        auditReport.overallStatus === 'CLASH'
+                          ? 'bg-red-100 text-red-800'
+                          : auditReport.overallStatus === 'TIGHT'
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-emerald-100 text-emerald-800'
+                      }`}
+                    >
+                      {auditReport.overallStatus === 'CLASH'
+                        ? 'VA CHẠM'
+                        : auditReport.overallStatus === 'TIGHT'
+                          ? 'KHÍT'
+                          : 'THOÁNG'}
+                    </span>
+                  )}
+                </div>
+                <button
+                  onClick={rerunAudit}
+                  className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[8.5px] font-medium hover:bg-slate-100"
+                >
+                  Quét lại
+                </button>
+              </div>
+              {auditReport && (
+                <div className="mt-1 rounded border border-slate-200 bg-white px-1.5 py-1 font-mono text-[8.1px] leading-snug text-slate-700">
+                  {auditReport.worstStatic && (
+                    <div className="flex justify-between gap-1.5">
+                      <span className="truncate">Tĩnh: {auditReport.worstStatic.pair}</span>
+                      <b className={auditReport.worstStatic.severity === 'clash' ? 'shrink-0 text-red-700' : 'shrink-0'}>
+                        {auditReport.worstStatic.minGapMm >= 0 ? '+' : ''}{auditReport.worstStatic.minGapMm}mm
+                      </b>
+                    </div>
+                  )}
+                  {auditReport.worstBallObstacle && (
+                    <div className="flex justify-between gap-1.5">
+                      <span className="truncate">Bóng–cản: {auditReport.worstBallObstacle.pair}</span>
+                      <b className={auditReport.worstBallObstacle.severity === 'clash' ? 'shrink-0 text-red-700' : 'shrink-0'}>
+                        {auditReport.worstBallObstacle.minGapMm >= 0 ? '+' : ''}{auditReport.worstBallObstacle.minGapMm}mm
+                      </b>
+                    </div>
+                  )}
+                  {auditReport.worstBallPair && (
+                    <div className="flex justify-between gap-1.5">
+                      <span className="truncate">Bóng–bóng: {auditReport.worstBallPair.pair}</span>
+                      <b className={auditReport.worstBallPair.severity === 'clash' ? 'shrink-0 text-red-700' : auditReport.worstBallPair.severity === 'tight' ? 'shrink-0 text-amber-700' : 'shrink-0'}>
+                        {auditReport.worstBallPair.minGapMm >= 0 ? '+' : ''}{auditReport.worstBallPair.minGapMm}mm
+                      </b>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Expandable mechanical & audit summary */}
+            <div className="mt-1 border-t border-slate-200 pt-1">
+              <button
+                onClick={() => setShowM3ImpDetails((v) => !v)}
+                className="font-semibold text-slate-800 hover:text-[#1D4ED8]"
+              >
+                Cơ khí, cân bằng nối tiếp &amp; đai {showM3ImpDetails ? '▾' : '▸'}
+              </button>
+              {showM3ImpDetails && (
+                <div className="mt-1.5 space-y-1.5 text-[8.8px] leading-snug text-slate-700">
+                  {/* Hollow tubes */}
+                  <div className="rounded border border-slate-200 bg-white p-1.5">
+                    <div className="font-semibold text-slate-900">Trục ống đầu đặc ({m3ImpOpts.tubeMaterial === 'alu' ? 'Nhôm' : 'Thép'})</div>
+                    <div className="mt-0.5 font-mono">
+                      Ø6/4 trước: {frontMass.totalMovingMassG}g ({frontMass.weightN.toFixed(3)}N, -{frontMass.massSavedPct}% trục)
+                      <br />
+                      Ø5/3 phụ: {assistMass.totalMovingMassG}g ({assistMass.weightN.toFixed(3)}N, -{assistMass.massSavedPct}% trục)
+                    </div>
+                    {full9Snap && (
+                      <div className="mt-1 border-t border-slate-100 pt-1 font-mono text-[8.2px]">
+                        <div>
+                          <b>Cân bằng nối tiếp (KHÔNG cộng):</b>
+                        </div>
+                        <div>
+                          F: W={full9Snap.frontRoller.gravityN.toFixed(2)} đai↓={full9Snap.frontRoller.beltDownN.toFixed(2)} lx={full9Snap.frontRoller.springN.toFixed(2)} ⇒ mút={full9Snap.frontRoller.foamN.toFixed(2)}N (|Δ|={full9Snap.frontRoller.balanceErrorN.toFixed(4)})
+                        </div>
+                        <div>
+                          A: W={full9Snap.assistRoller.gravityN.toFixed(2)} đai↓={full9Snap.assistRoller.beltDownN.toFixed(2)} lx={full9Snap.assistRoller.springN.toFixed(2)} ⇒ mút={full9Snap.assistRoller.foamN.toFixed(2)}N (|Δ|={full9Snap.assistRoller.balanceErrorN.toFixed(4)})
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Ratio comparison table */}
+                  <div className="rounded border border-slate-200 bg-white p-1.5">
+                    <div className="font-semibold text-slate-900">So sánh đai phụ 38T/16T vs 32T/16T</div>
+                    <div className="mt-0.5 space-y-1 font-mono text-[8.2px]">
+                      {cmpRatios.map((r) => (
+                        <div key={r.ratioId} className={`rounded p-1 ${r.allPosesValidOnTarget ? 'bg-emerald-50 text-emerald-950' : 'bg-amber-50 text-amber-950'}`}>
+                          <b>{r.label}</b> · {r.beltCode} · v<sub>A</sub>/v<sub>F</sub>={r.speedRatioVsFront}× · khe trên={r.minIdlerUpperGapMm}mm · ôm={r.minWrapAssistDeg}°
+                          {!r.allPosesValidOnTarget && r.worstIssue && (
+                            <div className="font-sans text-red-800">{r.worstIssue}</div>
+                          )}
+                          {r.ratioId === '32_16' && (
+                            <div className="font-sans text-slate-700">Trên GT2-156 dư chùng +{r.gt2156SlackRestMm}..+{r.gt2156SlackMaxLiftMm}mm.</div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* PET 0.15 & M3 Improved audit */}
+                  <div className="rounded border border-slate-200 bg-white p-1.5">
+                    <div className="font-semibold text-slate-900">PET 0.15mm (Y14→Y38, Z64) &amp; Khe rãnh</div>
+                    <div className="mt-0.5 font-mono text-[8.2px]">
+                      Khe máng min: {petAudit.minGapToScoopMm}mm · Rulo phụ: {petAudit.minGapToAssistRollerMm}mm
+                      <br />
+                      Sai số dài uốn: {petAudit.curveLengthErrorMm}mm · Strain max: {petAudit.maxStrainPct}%
+                      <br />
+                      Lực kẹp cứng @10mm: {petProps.clampedForceAt10mmN.toFixed(3)}N ({petProps.ratioToBallWeight.toFixed(2)}× bóng)
+                      {m3Audit && (
+                        <>
+                          <br />
+                          Nêm minY={m3Audit.wedgeMinY}mm · Rãnh: {m3Audit.slotFrontTolMm}, {m3Audit.slotAssistTolMm}
+                          <br />
+                          Mặt phẳng đai X=+{M3_IMP_CONST.secondaryBeltPlaneX} cách GT2-290: {m3Audit.beltPlaneGapToGt2290Mm}mm
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Honest QA4 latch assumption, stowed vs deployed envelope & unverified parts */}
+                  <div className="rounded border border-sky-200 bg-sky-50 p-1.5 text-[8.1px] text-sky-950">
+                    <b>Chốt cơ 0 servo (QA4):</b> {M3_QA4_CONST.latchAssumption}
+                    {m3Audit && (
+                      <div className="mt-0.5 font-mono">
+                        Mui↔cánh: {m3Audit.qa4HoodPaddleGapMm}mm · Cửa↔miệng: {m3Audit.qa4BladeToMouthMinGapMm}mm · ↔nêm: {m3Audit.qa4BladeToWedgeMinGapMm}mm · ↔gối: {m3Audit.qa4BladeToRollerArmMinGapMm}mm · ↔ruloY: {m3Audit.qa4BladeToRollerBotMinGapMm}mm · ↔bóng#9: {m3Audit.qa4Ball9LatchGapMm}mm · Hộp↔V22: {m3Audit.qa4HousingToV22MinGapMm}mm · ↔bánh: {m3Audit.qa4HousingToWheelMinGapMm}mm · Chặn↔hộp: {m3Audit.qa4FenderToHousingMinGapMm}mm · Thu maxZ={m3Audit.qa4GateStowedMaxZMm}mm (≤146) · Đóng vươn X≤+{m3Audit.qa4GateDeployedMaxXMm}mm, Z≤{m3Audit.qa4GateDeployedMaxZMm}mm. {m3Audit.qa4ExitLaneNote}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Honest 3D/2D/1D & physical limitations */}
+                  <div className="rounded border border-amber-200 bg-amber-50 p-1.5 text-[8.1px] text-amber-950">
+                    <b>Giới hạn &amp; phần chưa kiểm:</b> S1, ray +10°, khay gốc (141×175 mm), cửa chuyển hướng, vách thoát −X và bóng dư ngoài cửa dùng OBB 3D thật; sàn Y=0 liên tục. Thu/thang còn giải 2D (Z,Y)+biên X; máng U là 1D uS+uLat (±2 mm). Chưa kiểm va chạm CAD/STL đầy đủ, mài mòn lẫy đếm cơ 9 nấc, nảy bóng thật ngoài sân và độ bám mặt sân ngoài đời.
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
       {/* Top-right live F1 counters & COLLAPSED-by-default real collision audit card */}
-      {mode === 'f1full' && (
+      {mode === 'f1full' && f1M3Variant === 'original' && (
         <div className="absolute top-2.5 right-2.5 z-10 w-[262px] max-h-[60vh] overflow-y-auto rounded-lg border border-slate-300/90 bg-[#F8FAFC]/96 px-2.5 py-2 text-[10px] text-[#0F172A] shadow-sm tabular-nums">
           <div className="flex items-center justify-between font-semibold">
             <span>Chu trình 9 bóng</span>
@@ -1141,11 +2997,18 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
             </div>
             {showAuditDetails && auditReport && (
               <div className="mt-1.5 space-y-1 text-[9.5px] text-slate-700">
+                <div className="flex justify-between gap-2">
+                  <span>Cấu hình đai:</span>
+                  <b className="font-mono text-[#1D4ED8]">{auditReport.beltCode}</b>
+                </div>
                 <div className="flex justify-between">
                   <span>Mẫu đều + mốc pha:</span>
                   <b className="font-mono">
                     {auditReport.uniformSampleCount}+{auditReport.transitionSampleCount} ({auditReport.totalDynamicSamples})
                   </b>
+                </div>
+                <div className="text-[8.5px] text-slate-600 leading-snug">
+                  {auditReport.paddleSyncNote}
                 </div>
                 <div className="flex justify-between">
                   <span>Bao thu gọn (≤295×500×295):</span>
@@ -1912,6 +3775,171 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
                     </button>
                   ))}
                 </div>
+                <label className="flex items-center gap-0.5 rounded-md border border-slate-300 bg-white px-1.5 py-0.5 text-[10.5px] text-slate-600" title="RPM có tải M3 (riêng biệt tốc độ phát)">
+                  <span>M3</span>
+                  <select
+                    value={f1M3Rpm}
+                    onChange={(e) => switchF1M3Rpm(Number(e.target.value) as F1M3Rpm)}
+                    className="bg-transparent font-mono font-semibold text-slate-900 outline-none"
+                  >
+                    {F1_M3_RPM_OPTIONS.map((r) => (
+                      <option key={r} value={r}>
+                        {r}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="flex items-center rounded-md border border-slate-300 bg-white overflow-hidden" title="Chọn đai nâng GT2 (610×6 mặc định · 672 đối chứng)">
+                  {(
+                    [
+                      ['610', '610×6'],
+                      ['672', '672'],
+                    ] as const
+                  ).map(([val, label]) => (
+                    <button
+                      key={val}
+                      onClick={() => switchF1Belt(val)}
+                      className={`px-1.5 py-0.5 text-[10.5px] font-semibold whitespace-nowrap ${
+                        f1Belt === val
+                          ? 'bg-[#1D4ED8] text-white'
+                          : 'text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  onClick={() => setShowLoadPanel((v) => !v)}
+                  className={`rounded-md border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${
+                    showLoadPanel
+                      ? 'border-indigo-500 bg-indigo-50 text-indigo-900'
+                      : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  Lắp ráp &amp; tải
+                </button>
+                <button
+                  onClick={() => setShowMassM4Panel((v) => !v)}
+                  className={`rounded-md border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${
+                    showMassM4Panel
+                      ? 'border-teal-600 bg-teal-50 text-teal-900'
+                      : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  Khối lượng &amp; M4
+                </button>
+                <button
+                  onClick={() => {
+                    setShowM3Lab((v) => {
+                      const next = !v;
+                      if (next) {
+                        setIsolateWinch(false);
+                        setActiveMount(null);
+                        goToPreset('f1M3Side');
+                      }
+                      return next;
+                    });
+                  }}
+                  className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap ${
+                    showM3Lab
+                      ? 'border-orange-600 bg-orange-600 text-white'
+                      : 'border-orange-400 bg-orange-50 text-orange-900 hover:bg-orange-100'
+                  }`}
+                >
+                  Thử M3
+                </button>
+                <button
+                  onClick={handleStartReal9BallTest}
+                  title="Bản đối chứng QA3: 9 bóng thật từ sân tới khay S1"
+                  className={`flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-bold whitespace-nowrap ${
+                    f1M3Variant === 'improved' && full9Active && qa4BallCount === 9
+                      ? 'border-emerald-800 bg-emerald-700 text-white shadow-sm'
+                      : 'border-emerald-600 bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
+                  }`}
+                >
+                  <Play size={10} /> Thử thực 9 bóng
+                </button>
+                <button
+                  onClick={handleStartReal12BallTest}
+                  title="QA4: Nạp 12 bóng, khóa cơ sau 9 quả, 3 bóng dư trượt qua cửa chuyển hướng ra sân thấp"
+                  className={`flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-bold whitespace-nowrap ${
+                    f1M3Variant === 'improved' && full9Active && qa4BallCount === 12
+                      ? 'border-sky-900 bg-sky-700 text-white shadow-sm'
+                      : 'border-sky-700 bg-sky-600 text-white hover:bg-sky-700'
+                  }`}
+                >
+                  <Play size={10} /> Thử 12 bóng
+                </button>
+                <button
+                  onClick={handleOpenQa5}
+                  title="QA5: Mô phỏng đu xà toàn robot, móc tự khép, cắt điện ngẫu nhiên, tụt 60s, đối chứng tắt cóc rơi tự do"
+                  className={`flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-bold whitespace-nowrap ${
+                    qa5Active
+                      ? 'border-rose-900 bg-rose-700 text-white shadow-sm'
+                      : 'border-rose-700 bg-rose-600 text-white hover:bg-rose-700'
+                  }`}
+                >
+                  <Play size={10} /> QA5 Đu xà
+                </button>
+                <button
+                  onClick={handleToggleQa6}
+                  title="QA6: Điện & giữ dây W01–W08, PCB/UBEC, puly GT2 vành chặn, puly móc rãnh U, tang rãnh xoắn Ø24 & quét va chạm"
+                  className={`rounded-md border px-2 py-0.5 text-[11px] font-bold whitespace-nowrap ${
+                    qa6Active
+                      ? 'border-teal-900 bg-teal-800 text-white shadow-sm'
+                      : 'border-teal-700 bg-teal-600 text-white hover:bg-teal-700'
+                  }`}
+                >
+                  QA6
+                </button>
+                <button
+                  onClick={handleToggleQa7}
+                  title="QA7: Gá 9 động cơ & servo (M1–M4, S1–S5), tô đường truyền lực về khung, bung lắp, tay cờ S4 mang S2 & quét 3D"
+                  className={`rounded-md border px-2 py-0.5 text-[11px] font-bold whitespace-nowrap ${
+                    qa7Active
+                      ? 'border-orange-900 bg-orange-800 text-white shadow-sm'
+                      : 'border-orange-700 bg-orange-600 text-white hover:bg-orange-700'
+                  }`}
+                >
+                  QA7
+                </button>
+                <div
+                  className="flex items-center rounded-md border border-slate-300 bg-white overflow-hidden"
+                  title="Cấu hình bánh răng tời M4 8:1 (B mặc định: 16→48×18→48 | A đối chứng: 18→54×18→48)"
+                >
+                  {(['B', 'A'] as const).map((cfg) => (
+                    <button
+                      key={cfg}
+                      onClick={() => switchF1M4Config(cfg)}
+                      className={`px-1.5 py-0.5 text-[10.5px] font-bold whitespace-nowrap ${
+                        f1M4Config === cfg
+                          ? 'bg-[#0F766E] text-white'
+                          : 'text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      M4-{cfg}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  onClick={() => {
+                    setActiveMount(null);
+                    setIsolateWinch((prev) => {
+                      const next = !prev;
+                      if (next) goToPreset('f1Winch');
+                      else goToPreset('f1Overview');
+                      return next;
+                    });
+                  }}
+                  className={`rounded-md border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${
+                    isolateWinch
+                      ? 'border-amber-600 bg-amber-100 text-amber-950'
+                      : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  {isolateWinch ? 'Hiện lại xe' : 'Soi tời M4'}
+                </button>
                 <button
                   onClick={() => setXRayMode((v) => !v)}
                   className={`rounded-md border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${
@@ -1942,12 +3970,16 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
                     ['f1Intake', 'Cửa thu'],
                     ['f1Handover', 'Bàn giao'],
                     ['f1Exit', 'Cửa xả'],
+                    ['f1Chassis', 'Đáy / Khung'],
+                    ['f1Pcb', 'Mạch PCB'],
+                    ['f1Winch', 'Tời M4'],
                   ] as const
                 ).map(([key, label]) => (
                   <button
                     key={key}
                     onClick={() => {
                       setActiveMount(null);
+                      setIsolateWinch(key === 'f1Winch');
                       goToPreset(key);
                       setOpenMenu('none');
                     }}
