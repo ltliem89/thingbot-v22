@@ -15,6 +15,8 @@ import {
   type SpaceAuditCategory,
 } from '../domain/ballSystemR2';
 import { buildFanrocFieldScene } from './field';
+import { buildQa9DiamondDeckGeometries } from './qa9DiamondDeck';
+import type { Qa9DiamondDeckReport } from '../domain/qa9FullIntegration';
 
 export type CutawayMode = 'none' | 'longitudinal' | 'transverse';
 export type BallTestMode = 'idle' | 'single' | 'eight';
@@ -56,6 +58,10 @@ export interface V22MechHandle {
   setLightweightFrame: (enabled: boolean) => void;
   setWinchIsolate: (enabled: boolean) => void;
   setQa5MastOverride: (enabled: boolean) => void;
+  setQa76RailBridgeHoles: (enabled: boolean) => void;
+  setQa8FrameBracketHoles: (enabled: boolean) => void;
+  setQa9FrameAndDeckCutouts: (enabled: boolean) => void;
+  getQa9DeckReport: () => Qa9DiamondDeckReport;
   dispose: () => void;
 }
 
@@ -443,8 +449,62 @@ export function buildV22MechanicalRobot(): V22MechHandle {
 
   const railL = addBox(gChassis, dSpec.railThickness, 55, 240, dSpec.railCenterX, 34.5, -25, matFrame);
   railL.name = 'chassis_rail_left';
+  const railLOrigGeo = railL.geometry;
+  // QA7.6: Geometry dầm trái khoét thật 2 lỗ Ø3.4 xuyên X tại (Y=50, Z=58.5) và (Y=58, Z=58.5)
+  const railLQ76Shape = new THREE.Shape();
+  railLQ76Shape.moveTo(-120, -27.5);
+  railLQ76Shape.lineTo(120, -27.5);
+  railLQ76Shape.lineTo(120, 27.5);
+  railLQ76Shape.lineTo(-120, 27.5);
+  railLQ76Shape.closePath();
+  // Sau rotateY(+PI/2): (x,y,z)->(z,y,-x) => worldX = 82+z, worldY = 34.5+y, worldZ = -25-x
+  for (const wy of [50.0, 58.0]) {
+    const hole = new THREE.Path();
+    hole.absarc(-25 - 58.5, wy - 34.5, 1.7, 0, Math.PI * 2, true);
+    railLQ76Shape.holes.push(hole);
+  }
+  const railLQ76Geo = track(
+    new THREE.ExtrudeGeometry(railLQ76Shape, { depth: dSpec.railThickness, bevelEnabled: false, curveSegments: 20 })
+  );
+  railLQ76Geo.translate(0, 0, -dSpec.railThickness / 2);
+  railLQ76Geo.rotateY(Math.PI / 2);
+  railLQ76Geo.computeVertexNormals();
+  // QA8: Dầm trái khoét thật thêm 2 lỗ Ø3.4 xuyên X tại (Y=50, Z=-81.66) và (Y=58, Z=-81.66) cho P3
+  const railLQ8Shape = railLQ76Shape.clone();
+  for (const wy of [50.0, 58.0]) {
+    const hole = new THREE.Path();
+    hole.absarc(-25 - -81.66, wy - 34.5, 1.7, 0, Math.PI * 2, true);
+    railLQ8Shape.holes.push(hole);
+  }
+  const railLQ8Geo = track(
+    new THREE.ExtrudeGeometry(railLQ8Shape, { depth: dSpec.railThickness, bevelEnabled: false, curveSegments: 20 })
+  );
+  railLQ8Geo.translate(0, 0, -dSpec.railThickness / 2);
+  railLQ8Geo.rotateY(Math.PI / 2);
+  railLQ8Geo.computeVertexNormals();
+
   const railR = addBox(gChassis, dSpec.railThickness, 55, 240, -dSpec.railCenterX, 34.5, -25, matFrame);
   railR.name = 'chassis_rail_right';
+  const railROrigGeo = railR.geometry;
+  // QA8: Dầm phải khoét thật 2 lỗ Ø3.4 xuyên X tại (Y=50.5, Z=-17.75) và (Y=58.5, Z=-17.75) cho P1
+  const railRQ8Shape = new THREE.Shape();
+  railRQ8Shape.moveTo(-120, -27.5);
+  railRQ8Shape.lineTo(120, -27.5);
+  railRQ8Shape.lineTo(120, 27.5);
+  railRQ8Shape.lineTo(-120, 27.5);
+  railRQ8Shape.closePath();
+  for (const wy of [50.5, 58.5]) {
+    const hole = new THREE.Path();
+    hole.absarc(-25 - -17.75, wy - 34.5, 1.7, 0, Math.PI * 2, true);
+    railRQ8Shape.holes.push(hole);
+  }
+  const railRQ8Geo = track(
+    new THREE.ExtrudeGeometry(railRQ8Shape, { depth: dSpec.railThickness, bevelEnabled: false, curveSegments: 20 })
+  );
+  railRQ8Geo.translate(0, 0, -dSpec.railThickness / 2);
+  railRQ8Geo.rotateY(Math.PI / 2);
+  railRQ8Geo.computeVertexNormals();
+
   solidFrameMeshes.push(railL, railR);
   nearSideObjects.push(railL);
 
@@ -527,6 +587,64 @@ export function buildV22MechanicalRobot(): V22MechHandle {
   crossRear.name = 'chassis_cross_rear';
   const crossMid = addBox(gChassis, 168, 12, 10, 0, 56, -72, matAlu);
   crossMid.name = 'chassis_cross_mid';
+  const crossMidOrigGeo = crossMid.geometry;
+  const crossRearOrigGeo = crossRear.geometry;
+  const deckRearOrigGeo = deckRear.geometry;
+  const deckFrontROrigGeo = deckFrontR.geometry;
+
+  // QA8: Dầm cross_mid khoét thật 2 lỗ Ø3.4 xuyên Z tại (X=36.75, Y=56) và (X=44.75, Y=56) cho P2 cũ
+  const crossMidQ8Shape = new THREE.Shape();
+  crossMidQ8Shape.moveTo(-84, -6);
+  crossMidQ8Shape.lineTo(84, -6);
+  crossMidQ8Shape.lineTo(84, 6);
+  crossMidQ8Shape.lineTo(-84, 6);
+  crossMidQ8Shape.closePath();
+  for (const wx of [36.75, 44.75]) {
+    const hole = new THREE.Path();
+    hole.absarc(wx, 0, 1.7, 0, Math.PI * 2, true);
+    crossMidQ8Shape.holes.push(hole);
+  }
+  const crossMidQ8Geo = track(
+    new THREE.ExtrudeGeometry(crossMidQ8Shape, { depth: 10, bevelEnabled: false, curveSegments: 20 })
+  );
+  crossMidQ8Geo.translate(0, 0, -5);
+  crossMidQ8Geo.computeVertexNormals();
+
+  // QA9: Dầm cross_rear khoét thật 2 lỗ Ø3.4 xuyên Z tại (X=28, Y=56) và (X=36, Y=56) cho P2 dời mới
+  const crossRearQ9Shape = new THREE.Shape();
+  crossRearQ9Shape.moveTo(-84, -6);
+  crossRearQ9Shape.lineTo(84, -6);
+  crossRearQ9Shape.lineTo(84, 6);
+  crossRearQ9Shape.lineTo(-84, 6);
+  crossRearQ9Shape.closePath();
+  for (const wx of [28.0, 36.0]) {
+    const hole = new THREE.Path();
+    hole.absarc(wx, 0, 1.7, 0, Math.PI * 2, true);
+    crossRearQ9Shape.holes.push(hole);
+  }
+  const crossRearQ9Geo = track(
+    new THREE.ExtrudeGeometry(crossRearQ9Shape, { depth: 10, bevelEnabled: false, curveSegments: 20 })
+  );
+  crossRearQ9Geo.translate(0, 0, -5);
+  crossRearQ9Geo.computeVertexNormals();
+
+  // QA9: Sàn đáy 4 mm khoét xuyên THẬT hình thoi 60/120° bo R2 (giữ đặc front_left cho S1/S3!)
+  const qa9DeckBuilt = buildQa9DiamondDeckGeometries();
+  track(qa9DeckBuilt.deckRearGeo);
+  track(qa9DeckBuilt.deckFrontRightGeo);
+
+  let qa76RailHolesOn = false;
+  let qa8FrameHolesOn = false;
+  let qa9On = false;
+  const syncFrameHoles = () => {
+    const anyBracketHoles = qa8FrameHolesOn || qa9On;
+    (railL as THREE.Mesh).geometry = anyBracketHoles ? railLQ8Geo : qa76RailHolesOn ? railLQ76Geo : railLOrigGeo;
+    (railR as THREE.Mesh).geometry = anyBracketHoles ? railRQ8Geo : railROrigGeo;
+    (crossMid as THREE.Mesh).geometry = qa8FrameHolesOn && !qa9On ? crossMidQ8Geo : crossMidOrigGeo;
+    (crossRear as THREE.Mesh).geometry = qa9On ? crossRearQ9Geo : crossRearOrigGeo;
+    (deckRear as THREE.Mesh).geometry = qa9On ? qa9DeckBuilt.deckRearGeo : deckRearOrigGeo;
+    (deckFrontR as THREE.Mesh).geometry = qa9On ? qa9DeckBuilt.deckFrontRightGeo : deckFrontROrigGeo;
+  };
 
   // [P0-01d FIX] Independent Left/Right CANTILEVERED caster outriggers (X=±[84..134], Y∈[35,41]).
   // Intake mouth X ∈ [-80, +80] is 100% UNBLOCKED for Ø40 balls!
@@ -1786,6 +1904,19 @@ export function buildV22MechanicalRobot(): V22MechHandle {
     setLightweightFrame,
     setWinchIsolate,
     setQa5MastOverride,
+    setQa76RailBridgeHoles: (enabled: boolean) => {
+      qa76RailHolesOn = enabled;
+      syncFrameHoles();
+    },
+    setQa8FrameBracketHoles: (enabled: boolean) => {
+      qa8FrameHolesOn = enabled;
+      syncFrameHoles();
+    },
+    setQa9FrameAndDeckCutouts: (enabled: boolean) => {
+      qa9On = enabled;
+      syncFrameHoles();
+    },
+    getQa9DeckReport: () => qa9DeckBuilt.report,
     dispose: () => disposables.forEach((d) => d.dispose()),
   };
 }

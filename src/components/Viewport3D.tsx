@@ -65,9 +65,24 @@ import {
   type Qa5Snapshot,
 } from '../domain/qa5ClimbPhysics';
 import type { Qa6WireRouteId } from '../domain/qa6Electrical';
+import { auditQa73FrontMount } from '../domain/qa73FrontAudit';
+import type { Qa73AuditReport } from '../domain/qa73FrontMount';
+import { auditQa74FrontMount } from '../domain/qa74FrontAudit';
+import type { Qa74AuditReport, Qa7FrontMode } from '../domain/qa74FrontMount';
+import { auditQa75FrontMount } from '../domain/qa75FrontAudit';
+import type { Qa75AuditReport } from '../domain/qa75FrontMount';
+import { auditQa76FrontMount } from '../domain/qa76FrontAudit';
+import type { Qa76AuditReport } from '../domain/qa76FrontMount';
+import { auditQa77FrontMount } from '../domain/qa77FrontAudit';
+import type { Qa77AuditReport } from '../domain/qa77FrontMount';
+import { auditQa8TroughBrackets } from '../domain/qa8TroughAudit';
+import type { Qa8AuditReport } from '../domain/qa8TroughBrackets';
+import { auditQa9FullRobot } from '../domain/qa9FullAudit';
+import type { Qa9AuditReport } from '../domain/qa9FullIntegration';
 import { Qa5ClimbPanel } from './Qa5ClimbPanel';
 import { Qa6ElectricalPanel } from './Qa6ElectricalPanel';
 import { Qa7MountsPanel } from './Qa7MountsPanel';
+import { Qa9Panel } from './Qa9Panel';
 import {
   buildF1FullRobot,
   type F1FullRobotHandle,
@@ -263,6 +278,19 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
   const [qa7ToolZones, setQa7ToolZones] = useState(false);
   const [qa7FlagArmDeg, setQa7FlagArmDeg] = useState(0);
   const [qa7Audit, setQa7Audit] = useState<Qa7AuditReport | null>(null);
+  const [qa7FrontMode, setQa7FrontMode] = useState<Qa7FrontMode>('qa77');
+  const [qa73Audit, setQa73Audit] = useState<Qa73AuditReport | null>(null);
+  const [qa74Audit, setQa74Audit] = useState<Qa74AuditReport | null>(null);
+  const [qa75Audit, setQa75Audit] = useState<Qa75AuditReport | null>(null);
+  const [qa76Audit, setQa76Audit] = useState<Qa76AuditReport | null>(null);
+  const [qa77Audit, setQa77Audit] = useState<Qa77AuditReport | null>(null);
+  const [qa8Enabled, setQa8Enabled] = useState(false);
+  const [qa8Audit, setQa8Audit] = useState<Qa8AuditReport | null>(null);
+  // QA9 · tích hợp toàn xe — MẶC ĐỊNH BẬT trong 3D Studio (F1 toàn xe)
+  const [qa9Enabled, setQa9Enabled] = useState(true);
+  const [qa9LabelsVisible, setQa9LabelsVisible] = useState(true);
+  const [qa9PanelOpen, setQa9PanelOpen] = useState(false);
+  const [qa9Audit, setQa9Audit] = useState<Qa9AuditReport | null>(null);
   const [f1Hud, setF1Hud] = useState<F1FullFrameState>(() =>
     computeF1FullFrame(0, '610', 'auto', [], DEFAULT_F1_M3_RPM)
   );
@@ -432,6 +460,9 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
       const isF1 = mode === 'f1full';
       v22.root.visible = mode === 'v22clean' || isF1;
       v22.setF1HostMode(isF1);
+      v22.setQa76RailBridgeHoles(isF1 && (qa7FrontMode === 'qa76' || qa7FrontMode === 'qa77'));
+      v22.setQa8FrameBracketHoles(isF1 && qa8Enabled);
+      v22.setQa9FrameAndDeckCutouts(isF1 && qa9Enabled);
       v22.setLightweightFrame(isF1 && lightweightFrame);
       v22.setWinchIsolate(isF1 && isolateWinch);
       v22.setShowShell(showShell);
@@ -457,6 +488,8 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
       f1.setM3CoverVisible(m3CoverVisible);
       f1.setChuteStowed(f1Stowed);
       f1.setQa6WireVisibility(qa6WireVis);
+      f1.setQa9Enabled(qa9Enabled);
+      f1.setQa9LabelsVisible(qa9LabelsVisible);
     }
     full9CtrlRef.current.active = full9Active;
     full9CtrlRef.current.playing = full9Playing;
@@ -510,6 +543,8 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
     full9Playing,
     full9Speed,
     full9ScrubIdx,
+    qa9Enabled,
+    qa9LabelsVisible,
   ]);
 
   useEffect(() => {
@@ -652,6 +687,9 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
     if (!v22 || !f1) return;
     const prevStow = f1SimRef.current.chuteStowed;
     v22.setF1HostMode(true);
+    v22.setQa76RailBridgeHoles(f1.qa7FrontMode === 'qa76' || f1.qa7FrontMode === 'qa77');
+    v22.setQa8FrameBracketHoles(f1.qa8Enabled);
+    v22.setQa9FrameAndDeckCutouts(qa9Enabled);
     v22.applyKinematics({
       playing: false,
       beltS: 0,
@@ -858,6 +896,10 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
     nextF1.setQa7Explode(qa7Explode, qa7SelectedMount ?? 'ALL');
     nextF1.setQa7ToolZonesVisible(qa7ToolZones);
     nextF1.setQa7FlagArmDeg(qa7FlagArmDeg);
+    nextF1.setQa7FrontMode(qa7FrontMode);
+    nextF1.setQa8TroughBracketsEnabled(qa8Enabled);
+    nextF1.setQa9Enabled(qa9Enabled);
+    nextF1.setQa9LabelsVisible(qa9LabelsVisible);
     scene.add(nextF1.robotGroup, nextF1.trayGroup, nextF1.ballsGroup, nextF1.qa5BarGroup);
     f1Ref.current = nextF1;
 
@@ -868,6 +910,9 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
     setF1Hud(initFrame);
 
     v22.setF1HostMode(true);
+    v22.setQa76RailBridgeHoles(qa7FrontMode === 'qa76' || qa7FrontMode === 'qa77');
+    v22.setQa8FrameBracketHoles(qa8Enabled);
+    v22.setQa9FrameAndDeckCutouts(qa9Enabled);
     v22.applyKinematics({
       playing: false,
       beltS: 0,
@@ -994,6 +1039,13 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
     nextF1.setQa7Explode(qa7Explode, qa7SelectedMount ?? 'ALL');
     nextF1.setQa7ToolZonesVisible(qa7ToolZones);
     nextF1.setQa7FlagArmDeg(qa7FlagArmDeg);
+    nextF1.setQa7FrontMode(qa7FrontMode);
+    nextF1.setQa8TroughBracketsEnabled(qa8Enabled);
+    nextF1.setQa9Enabled(qa9Enabled);
+    nextF1.setQa9LabelsVisible(qa9LabelsVisible);
+    v22.setQa76RailBridgeHoles(qa7FrontMode === 'qa76' || qa7FrontMode === 'qa77');
+    v22.setQa8FrameBracketHoles(qa8Enabled);
+    v22.setQa9FrameAndDeckCutouts(qa9Enabled);
     scene.add(nextF1.robotGroup, nextF1.trayGroup, nextF1.ballsGroup, nextF1.qa5BarGroup);
     f1Ref.current = nextF1;
     f1SimRef.current.m4Config = next;
@@ -1198,9 +1250,154 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
     const f1 = f1Ref.current;
     const v22 = v22Ref.current;
     if (f1 && v22) {
+      v22.setQa76RailBridgeHoles(f1.qa7FrontMode === 'qa76' || f1.qa7FrontMode === 'qa77');
+      v22.setQa8FrameBracketHoles(f1.qa8Enabled);
       setQa7Audit(auditQa7Mounts(v22.root, f1));
+      setQa73Audit(auditQa73FrontMount(v22.root, f1));
+      setQa74Audit(auditQa74FrontMount(v22.root, f1));
+      setQa75Audit(auditQa75FrontMount(v22.root, f1));
+      setQa76Audit(auditQa76FrontMount(v22.root, f1));
+      setQa77Audit(auditQa77FrontMount(v22.root, f1));
+      setQa8Audit(auditQa8TroughBrackets(v22.root, f1));
+      if (qa9PanelOpen) refreshQa9Audit();
       requestRenderRef.current();
     }
+  };
+
+  const handleChangeQa7FrontMode = (nextMode: Qa7FrontMode) => {
+    setQa7FrontMode(nextMode);
+    const f1 = f1Ref.current;
+    const v22 = v22Ref.current;
+    if (f1) {
+      f1.setQa7FrontMode(nextMode);
+      f1.setQa7HighlightLoadPath(qa7HighlightLoadPath, qa7SelectedMount);
+      if (v22) {
+        v22.setQa76RailBridgeHoles(nextMode === 'qa76' || nextMode === 'qa77');
+        v22.setQa8FrameBracketHoles(qa8Enabled);
+        setQa7Audit(auditQa7Mounts(v22.root, f1));
+        setQa73Audit(auditQa73FrontMount(v22.root, f1));
+        setQa74Audit(auditQa74FrontMount(v22.root, f1));
+        setQa75Audit(auditQa75FrontMount(v22.root, f1));
+        setQa76Audit(auditQa76FrontMount(v22.root, f1));
+        setQa77Audit(auditQa77FrontMount(v22.root, f1));
+        if (qa8Enabled) setQa8Audit(auditQa8TroughBrackets(v22.root, f1));
+      }
+      requestRenderRef.current();
+    }
+  };
+
+  const handleFocusQa7S1 = () => {
+    setQa7SelectedMount('S1');
+    f1Ref.current?.setQa7HighlightLoadPath(qa7HighlightLoadPath, 'S1');
+    const tgt = new THREE.Vector3(75, 165, 75);
+    const off = new THREE.Vector3(130, 70, 145);
+    cameraGoalRef.current = {
+      pos: tgt.clone().add(off),
+      target: tgt,
+    };
+    requestRenderRef.current();
+  };
+
+  const handleToggleQa8 = () => {
+    const next = !qa8Enabled;
+    setQa8Enabled(next);
+    const f1 = f1Ref.current;
+    const v22 = v22Ref.current;
+    if (f1) {
+      f1.setQa8TroughBracketsEnabled(next);
+      f1.setQa8LabelsVisible(next);
+    }
+    if (v22) {
+      v22.setQa8FrameBracketHoles(next);
+    }
+    if (next && f1 && v22) {
+      setQa8Audit(auditQa8TroughBrackets(v22.root, f1));
+    }
+    requestRenderRef.current();
+  };
+
+  const handleFocusQa8 = () => {
+    const f1 = f1Ref.current;
+    const v22 = v22Ref.current;
+    if (!qa8Enabled) {
+      setQa8Enabled(true);
+      if (f1) {
+        f1.setQa8TroughBracketsEnabled(true);
+        f1.setQa8LabelsVisible(true);
+      }
+      if (v22) v22.setQa8FrameBracketHoles(true);
+      if (f1 && v22) setQa8Audit(auditQa8TroughBrackets(v22.root, f1));
+    }
+    const tgt = new THREE.Vector3(45, 250, -15);
+    const off = new THREE.Vector3(245, 155, -245);
+    cameraGoalRef.current = {
+      pos: tgt.clone().add(off),
+      target: tgt,
+    };
+    requestRenderRef.current();
+  };
+
+  // QA9 · audit thật trên cảnh sống: auditQa9FullRobot luôn bật tạm QA9 + khoét dầm/sàn rồi
+  // chỉ tự khôi phục f1.qa9Enabled → phải đồng bộ lại cutout v22 + nhãn theo công tắc hiện tại.
+  const refreshQa9Audit = (
+    enabledNow: boolean = qa9Enabled,
+    labelsNow: boolean = qa9LabelsVisible
+  ) => {
+    const f1 = f1Ref.current;
+    const v22 = v22Ref.current;
+    if (!f1 || !v22) return;
+    const report = auditQa9FullRobot(v22, f1);
+    v22.setQa9FrameAndDeckCutouts(enabledNow);
+    f1.setQa9Enabled(enabledNow);
+    f1.setQa9LabelsVisible(labelsNow);
+    setQa9Audit(report);
+    requestRenderRef.current();
+  };
+
+  const handleToggleQa9Enabled = () => {
+    const next = !qa9Enabled;
+    setQa9Enabled(next);
+    const f1 = f1Ref.current;
+    const v22 = v22Ref.current;
+    if (f1) f1.setQa9Enabled(next);
+    if (v22) v22.setQa9FrameAndDeckCutouts(next);
+    if (next && f1 && v22) refreshQa9Audit(true, qa9LabelsVisible);
+    requestRenderRef.current();
+  };
+
+  const handleToggleQa9Labels = () => {
+    const next = !qa9LabelsVisible;
+    setQa9LabelsVisible(next);
+    f1Ref.current?.setQa9LabelsVisible(next);
+    requestRenderRef.current();
+  };
+
+  const handleFocusQa9 = () => {
+    setQa9PanelOpen(true);
+    const enableNow = !qa9Enabled ? true : qa9Enabled;
+    if (!qa9Enabled) {
+      setQa9Enabled(true);
+      f1Ref.current?.setQa9Enabled(true);
+      v22Ref.current?.setQa9FrameAndDeckCutouts(true);
+    }
+    refreshQa9Audit(enableNow, qa9LabelsVisible);
+    const tgt = new THREE.Vector3(40, 262, -28);
+    const off = new THREE.Vector3(255, 165, -250);
+    cameraGoalRef.current = {
+      pos: tgt.clone().add(off),
+      target: tgt,
+    };
+    requestRenderRef.current();
+  };
+
+  const handleToggleQa9Panel = () => {
+    if (qa9PanelOpen) {
+      setQa9PanelOpen(false);
+      requestRenderRef.current();
+      return;
+    }
+    setQa9PanelOpen(true);
+    refreshQa9Audit();
   };
 
   const resetQa7VisualState = () => {
@@ -1444,6 +1641,8 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
     const isInitialF1 = animStateRef.current.mode === 'f1full';
     v22.root.visible = animStateRef.current.mode === 'v22clean' || isInitialF1;
     v22.setF1HostMode(isInitialF1);
+    v22.setQa76RailBridgeHoles(isInitialF1);
+    v22.setQa9FrameAndDeckCutouts(isInitialF1 && qa9Enabled);
     v22.setShowKeepout(!isInitialF1 && animStateRef.current.showKeepout);
     v22.applyKinematics({
       playing: false,
@@ -1468,6 +1667,8 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
     f1.robotGroup.visible = isInitialF1;
     f1.trayGroup.visible = isInitialF1;
     f1.ballsGroup.visible = isInitialF1;
+    f1.setQa9Enabled(qa9Enabled);
+    f1.setQa9LabelsVisible(qa9LabelsVisible);
     f1.applyFrame(
       computeF1FullFrame(0, f1SimRef.current.belt, 'auto', [], f1SimRef.current.m3Rpm),
       0
@@ -2193,6 +2394,14 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
           toolZonesVisible={qa7ToolZones}
           flagArmDeg={qa7FlagArmDeg}
           audit={qa7Audit}
+          frontMode={qa7FrontMode}
+          qa73Audit={qa73Audit}
+          qa74Audit={qa74Audit}
+          qa75Audit={qa75Audit}
+          qa76Audit={qa76Audit}
+          qa77Audit={qa77Audit}
+          qa8Enabled={qa8Enabled}
+          qa8Audit={qa8Audit}
           onClose={() => {
             setQa7Active(false);
             resetQa7VisualState();
@@ -2224,7 +2433,25 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
             f1Ref.current?.setQa7FlagArmDeg(deg);
             requestRenderRef.current();
           }}
+          onChangeFrontMode={handleChangeQa7FrontMode}
+          onFocusS1={handleFocusQa7S1}
+          onToggleQa8={handleToggleQa8}
+          onFocusQa8={handleFocusQa8}
           onRunAudit={runQa7AuditNow}
+        />
+      )}
+
+      {/* QA9 · Tích hợp toàn xe (mặc định BẬT) — bảng số liệu audit thật trên cảnh 3D */}
+      {mode === 'f1full' && qa9PanelOpen && (
+        <Qa9Panel
+          enabled={qa9Enabled}
+          labelsVisible={qa9LabelsVisible}
+          audit={qa9Audit}
+          onClose={() => setQa9PanelOpen(false)}
+          onToggleEnabled={handleToggleQa9Enabled}
+          onToggleLabels={handleToggleQa9Labels}
+          onRunAudit={() => refreshQa9Audit()}
+          onFocus={handleFocusQa9}
         />
       )}
 
@@ -3903,6 +4130,19 @@ export function Viewport3D({ className = '' }: Viewport3DProps) {
                   }`}
                 >
                   QA7
+                </button>
+                <button
+                  onClick={handleToggleQa9Panel}
+                  title="QA9: Tích hợp toàn xe (mặc định BẬT) — P1–P4, QM-Ø10×1, 4 pát M3, khoét sàn thoi thật, dây W01b/W05b. Bấm để mở bảng kiểm 3D thật."
+                  className={`rounded-md border px-2 py-0.5 text-[11px] font-bold whitespace-nowrap ${
+                    qa9PanelOpen
+                      ? 'border-fuchsia-900 bg-fuchsia-700 text-white shadow-sm'
+                      : qa9Enabled
+                        ? 'border-fuchsia-500 bg-fuchsia-50 text-fuchsia-900 hover:bg-fuchsia-100'
+                        : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  QA9{qa9Enabled ? ' ●' : ''}
                 </button>
                 <div
                   className="flex items-center rounded-md border border-slate-300 bg-white overflow-hidden"

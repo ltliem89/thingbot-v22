@@ -50,6 +50,14 @@ import {
   type F1MountId,
   type MountMaterials,
 } from './f1Mounts';
+import type { Qa7FrontMode } from '../domain/qa74FrontMount';
+import { buildQa73FrontMountAssembly } from './qa73FrontMountBuilder';
+import { buildQa74FrontMountAssembly } from './qa74FrontMountBuilder';
+import { buildQa75FrontMountAssembly } from './qa75FrontMountBuilder';
+import { buildQa76FrontMountAssembly } from './qa76FrontMountBuilder';
+import { buildQa77FrontMountAssembly } from './qa77FrontMountBuilder';
+import { buildQa8TroughBrackets } from './qa8TroughBracketsBuilder';
+import { buildQa9TroughAndM3 } from './qa9TroughAndM3Builder';
 
 export interface F1FullRobotHandle {
   /** Biến thể đai nâng GT2 đang lắp ('610' mặc định | '672' đối chứng) */
@@ -150,6 +158,31 @@ export interface F1FullRobotHandle {
   setQa7ToolZonesVisible: (visible: boolean) => void;
   /** Điều khiển góc tay cờ S4 (0° thu gọn .. 90° vươn lên); S2 giữ phương đứng 0° đi theo đầu tay */
   setQa7FlagArmDeg: (deg: number) => void;
+  /** Nhóm thử QA7.3 cho cụm trước S1/S3 + gối đối diện (giữ nguyên qa7_lp_S1/S3 cũ để khôi phục) */
+  qa73FrontGroup: THREE.Group;
+  /** Nhóm thử QA7.4 cho cụm trước S1/S3 ống tròn mua OND16×1 + 2 đầu âm tròn có vai chặn */
+  qa74FrontGroup: THREE.Group;
+  /** Nhóm thử QA7.5 hoàn thiện S3 Y=298.68 + cầu PETG f1_u_post_3 + 2×M3×50 */
+  qa75FrontGroup: THREE.Group;
+  /** Nhóm QA7.6 sửa lỗi lắp: S3 Y=294.18 (giữ nguyên ray Y[289.18,301.18] khoét né thân) + lỗ cầu Ø3.4 thật trên chassis_rail_left */
+  qa76FrontGroup: THREE.Group;
+  /** Nhóm QA7.7 thay trụ trước sang Quang Minh QM-Ø10 (10×8×1 L=230.33), 2 đầu âm Ø10.3 cổ giảm Ø16.3 giữa 2 vai Ø22.3 */
+  qa77FrontGroup: THREE.Group;
+  /** Chế độ cụm trước đang hoạt động ('qa72' | 'qa73' | 'qa74' | 'qa75' | 'qa76' | 'qa77') */
+  qa7FrontMode: Qa7FrontMode;
+  /** Chuyển qua lại QA7.2 ↔ QA7.3 ↔ QA7.4 ↔ QA7.5 ↔ QA7.6 ↔ QA7.7 không phá dữ liệu cũ */
+  setQa7FrontMode: (mode: Qa7FrontMode) => void;
+  /** Nhóm QA8: 4 pát tháo độc lập P1–P4 đỡ máng chứa 9 bóng cố định + nhãn 3D */
+  qa8TroughBracketsGroup: THREE.Group;
+  qa8Enabled: boolean;
+  setQa8TroughBracketsEnabled: (enabled: boolean) => void;
+  setQa8LabelsVisible: (visible: boolean) => void;
+  /** Nhóm QA9: P2 dời (32,-138), dây W01b/W05b dẫn lại, 4 pát M3 + giằng chéo + 7 nhãn 3D */
+  qa9Group: THREE.Group;
+  qa9WireOverridesGroup: THREE.Group;
+  qa9Enabled: boolean;
+  setQa9Enabled: (enabled: boolean) => void;
+  setQa9LabelsVisible: (visible: boolean) => void;
   /** Giải phóng bộ nhớ GPU */
   dispose: () => void;
 }
@@ -1902,6 +1935,95 @@ export function buildF1FullRobot(
   addStrut(qa7LoadPathS3, [59.3, s1BrkTopY + 1.5, 92.0], [59.3, s3RailBotY + 0.5, 80.0], 2.8, matAlu, 'qa7_s3_gusset');
   robotGroup.add(qa7LoadPathS3);
 
+  // QA7.3: Cụm trước S1/S3 thử (ống nhôm 6063-T5 12×12×1 rỗng thật, đế sàn 4×M3, cổ ôm có chống bóp, riser vai 0.2mm, gối đối diện bắt vít thật)
+  const qa73FrontGroup = buildQa73FrontMountAssembly(
+    s1PivotY,
+    s3PivotY,
+    { alu: matAlu, frame: matFrame, steel: matSteel, brass: matBrass, dark: matTire },
+    track
+  );
+  robotGroup.add(qa73FrontGroup);
+  // QA7.4: Cụm trước S1/S3 ống tròn mua OND16×1 + 2 đầu âm tròn Ø16.3/Ø22.3 sâu 32 có vai chặn (không tự dựng cầu f1_u_post_3)
+  const qa74FrontGroup = buildQa74FrontMountAssembly(
+    s1PivotY,
+    s3PivotY,
+    { alu: matAlu, frame: matFrame, steel: matSteel, brass: matBrass, dark: matTire },
+    track
+  );
+  robotGroup.add(qa74FrontGroup);
+  // QA7.5: Cụm trước S1/S3 trên nền 7.4 (OND16×1) + S3 Y=298.68 mở rộng cục bộ + cầu PETG f1_u_post_3 (2×M3×50)
+  const qa75FrontGroup = buildQa75FrontMountAssembly(
+    s1PivotY,
+    s3PivotY,
+    { alu: matAlu, frame: matFrame, steel: matSteel, brass: matBrass, dark: matTire },
+    track
+  );
+  robotGroup.add(qa75FrontGroup);
+  // QA7.6: Sửa lỗi lắp cụm trước trên nền QA7.5 (S3 Y=294.18 hở long đen Ø7 +1.50 / đầu tuýp Ø8 +1.00, ray gốc khoét né thân)
+  const qa76FrontGroup = buildQa76FrontMountAssembly(
+    s1PivotY,
+    s3PivotY,
+    { alu: matAlu, frame: matFrame, steel: matSteel, brass: matBrass, dark: matTire },
+    track
+  );
+  robotGroup.add(qa76FrontGroup);
+  const origS3AdjustRail = robotGroup.getObjectByName('S3_adjust_rail');
+  // QA7.7: Thay duy nhất trụ trước OND16×1 -> Quang Minh QM-Ø10 (10×8×1 L=230.33), giữ nguyên S3 QA7.6 & cầu f1_u_post_3
+  const qa77FrontGroup = buildQa77FrontMountAssembly(
+    s1PivotY,
+    s3PivotY,
+    { alu: matAlu, frame: matFrame, steel: matSteel, brass: matBrass, dark: matTire },
+    track
+  );
+  robotGroup.add(qa77FrontGroup);
+  // Mặc định hiển thị QA7.7, giữ nguyên 7.2 / 7.3 / 7.4 / 7.5 / 7.6 để đối chứng 1 chạm
+  let activeQa7FrontMode: Qa7FrontMode = 'qa77';
+  qa7LoadPathS1.visible = false;
+  qa7LoadPathS3.visible = false;
+  qa73FrontGroup.visible = false;
+  qa74FrontGroup.visible = false;
+  qa75FrontGroup.visible = false;
+  qa76FrontGroup.visible = false;
+  qa77FrontGroup.visible = true;
+  if (origS3AdjustRail) origS3AdjustRail.visible = false;
+
+  // QA8: 4 pát tháo độc lập P1–P4 đỡ máng chứa 9 bóng cố định trên toàn xe QA7.7 (tắt mặc định để giữ nguyên QA7.7)
+  const qa8Brackets = buildQa8TroughBrackets(
+    { alu: matAlu, frame: matFrame, steel: matSteel, brass: matBrass, dark: matTire },
+    track
+  );
+  qa8Brackets.group.visible = false;
+  robotGroup.add(qa8Brackets.group);
+  let activeQa8Enabled = false;
+
+  // QA9: P2 dời về (32,-138) trên dầm sau, 4 pát M3 mặt trước + giằng chéo, dây W01b/W05b dẫn lại, 7 nhãn 3D
+  const qa9Built = buildQa9TroughAndM3(
+    { alu: matAlu, frame: matFrame, steel: matSteel, brass: matBrass, dark: matTire },
+    s3PivotY,
+    track
+  );
+  qa9Built.group.visible = false;
+  qa9Built.wireOverridesGroup.visible = false;
+  robotGroup.add(qa9Built.group);
+  robotGroup.add(qa9Built.wireOverridesGroup);
+  let activeQa9Enabled = false;
+  const syncQa9WireSwap = () => {
+    const toggleNames = [
+      'wire_W01b_sw_to_ubec',
+      'wire_W05b_s3',
+    ];
+    wiresGroup.traverse((o) => {
+      if (
+        toggleNames.includes(o.name) ||
+        /^qa6_cclip_W01_W01b_sw_to_ubec_/.test(o.name) ||
+        /^qa6_cclip_W05_W05b_s3_/.test(o.name)
+      ) {
+        o.visible = !activeQa9Enabled;
+      }
+    });
+    qa9Built.wireOverridesGroup.visible = activeQa9Enabled;
+  };
+
   // Máng xả S1 nghiêng từ (100, s1PivotY, 114) xuống (100, cfg.chuteEndFloorY, 232)
   const s1Chute = new THREE.Group();
   s1Chute.name = 'f1_s1_chute';
@@ -3090,9 +3212,54 @@ export function buildF1FullRobot(
       ? [activeId]
       : ['M1', 'M2', 'M3', 'M4', 'S1', 'S2', 'S3', 'S4', 'S5'];
     for (const id of ids) {
-      qa7LoadPathGroups[id].traverse((obj) => {
-        if (obj instanceof THREE.Mesh && obj.userData.qa7Role !== 'toolZone') tintMesh(obj);
-      });
+      if (activeQa7FrontMode === 'qa77' && (id === 'S1' || id === 'S3')) {
+        qa77FrontGroup.traverse((obj) => {
+          if (
+            obj instanceof THREE.Mesh &&
+            obj.userData.qa77Role !== 'fastener' &&
+            obj.parent?.userData.qa77Role !== 'fastener'
+          ) {
+            const isS3 = obj.name.startsWith('qa76_s3_') || obj.name.startsWith('qa77_s3_');
+            if ((id === 'S3' && isS3) || (id === 'S1' && !isS3)) tintMesh(obj);
+          }
+        });
+      } else if (activeQa7FrontMode === 'qa76' && (id === 'S1' || id === 'S3')) {
+        qa76FrontGroup.traverse((obj) => {
+          if (
+            obj instanceof THREE.Mesh &&
+            obj.userData.qa76Role !== 'fastener' &&
+            obj.parent?.userData.qa76Role !== 'fastener'
+          ) {
+            const isS3 = obj.name.startsWith('qa76_s3_');
+            if ((id === 'S3' && isS3) || (id === 'S1' && !isS3)) tintMesh(obj);
+          }
+        });
+      } else if (activeQa7FrontMode === 'qa75' && (id === 'S1' || id === 'S3')) {
+        qa75FrontGroup.traverse((obj) => {
+          if (obj instanceof THREE.Mesh && obj.userData.qa75Role !== 'fastener') {
+            const isS3 = obj.name.startsWith('qa75_s3_');
+            if ((id === 'S3' && isS3) || (id === 'S1' && !isS3)) tintMesh(obj);
+          }
+        });
+      } else if (activeQa7FrontMode === 'qa74' && (id === 'S1' || id === 'S3')) {
+        qa74FrontGroup.traverse((obj) => {
+          if (obj instanceof THREE.Mesh && obj.userData.qa74Role !== 'fastener') {
+            const isS3 = obj.name.startsWith('qa74_s3_');
+            if ((id === 'S3' && isS3) || (id === 'S1' && !isS3)) tintMesh(obj);
+          }
+        });
+      } else if (activeQa7FrontMode === 'qa73' && (id === 'S1' || id === 'S3')) {
+        qa73FrontGroup.traverse((obj) => {
+          if (obj instanceof THREE.Mesh && obj.userData.qa73Role !== 'fastener') {
+            const isS3 = obj.name.startsWith('qa73_s3_');
+            if ((id === 'S3' && isS3) || (id === 'S1' && !isS3)) tintMesh(obj);
+          }
+        });
+      } else {
+        qa7LoadPathGroups[id].traverse((obj) => {
+          if (obj instanceof THREE.Mesh && obj.userData.qa7Role !== 'toolZone') tintMesh(obj);
+        });
+      }
       if (id === 'S2') {
         qa7FlagArmPivot.traverse((obj) => {
           if (obj instanceof THREE.Mesh && !obj.name.startsWith('S2_')) tintMesh(obj);
@@ -3198,6 +3365,56 @@ export function buildF1FullRobot(
     setQa7Explode,
     setQa7ToolZonesVisible,
     setQa7FlagArmDeg,
+    qa73FrontGroup,
+    qa74FrontGroup,
+    qa75FrontGroup,
+    qa76FrontGroup,
+    qa77FrontGroup,
+    get qa7FrontMode() {
+      return activeQa7FrontMode;
+    },
+    setQa7FrontMode: (mode: Qa7FrontMode) => {
+      activeQa7FrontMode = mode;
+      const is72 = mode === 'qa72';
+      const is73 = mode === 'qa73';
+      const is74 = mode === 'qa74';
+      const is75 = mode === 'qa75';
+      const is76 = mode === 'qa76';
+      const is77 = mode === 'qa77';
+      qa7LoadPathS1.visible = is72;
+      qa7LoadPathS3.visible = is72;
+      qa73FrontGroup.visible = is73;
+      qa74FrontGroup.visible = is74;
+      qa75FrontGroup.visible = is75;
+      qa76FrontGroup.visible = is76;
+      qa77FrontGroup.visible = is77;
+      if (origS3AdjustRail) origS3AdjustRail.visible = !is76 && !is77;
+    },
+    qa8TroughBracketsGroup: qa8Brackets.group,
+    get qa8Enabled() {
+      return activeQa8Enabled;
+    },
+    setQa8TroughBracketsEnabled: (enabled: boolean) => {
+      activeQa8Enabled = enabled;
+      qa8Brackets.group.visible = enabled && !activeQa9Enabled;
+    },
+    setQa8LabelsVisible: (visible: boolean) => {
+      qa8Brackets.setLabelsVisible(visible);
+    },
+    qa9Group: qa9Built.group,
+    qa9WireOverridesGroup: qa9Built.wireOverridesGroup,
+    get qa9Enabled() {
+      return activeQa9Enabled;
+    },
+    setQa9Enabled: (enabled: boolean) => {
+      activeQa9Enabled = enabled;
+      qa9Built.group.visible = enabled;
+      qa8Brackets.group.visible = activeQa8Enabled && !enabled;
+      syncQa9WireSwap();
+    },
+    setQa9LabelsVisible: (visible: boolean) => {
+      qa9Built.setLabelsVisible(visible);
+    },
     dispose: () => {
       restoreQa7Mats();
       if (secBeltMesh) secBeltMesh.geometry.dispose();
