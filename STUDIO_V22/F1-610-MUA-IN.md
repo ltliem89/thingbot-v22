@@ -100,3 +100,9 @@ Nguồn tham khảo M3: [puly 36T/40T](https://shopee.vn/product/319188722/28306
 - Tời dùng cáp Ø1,2 mm. Ưu tiên mua puly rãnh U có hai gờ, R tâm cáp 9,6 mm, thêm chặn chống bật. Kiểm tra tải và bán kính uốn cho phép theo loại cáp.
 - In thử khay mạch tháo được, kẹp dây W01–08, mẫu tang rãnh xoắn bước 1,32 mm, đáy rãnh Ø24, lòng 16, vành Ø31. Chưa duyệt tang in để treo tải.
 - 7 vòng hữu ích cộng 3 vòng giữ, thu danh định 554,2 mm cho hành trình 260 mm kiểu 2:1. Kiểm tra góc dẫn, neo và trượt thực tế trước khi chốt.
+
+## QA7.6 — Gá trước S1/S3, bản thử TIGHT, chưa duyệt sản xuất
+
+- Dự kiến mua [OND16x1](https://banhay.com/ong-nhom-phi-16x1mm-8079), nhôm tròn ngoài 16 trong 14. Nhà bán ghi tối thiểu 1 cây 3 m có cắt, hỏi giá và xác nhận kích thước. Mô hình dùng một đoạn 230,33 mm tính cả phần cắm, 29,31 g. Đo lại vai chặn trước khi cắt. Chưa áp dụng cho đu xà.
+- In thử 2 đầu âm PETG sâu 32 mm, Ø16,3 thử khớp trước, chốt ngang 2 M3 mỗi đầu, lót chống bóp. Đế 4 M3. Cầu gối đối diện liền chân cột, 2 M3×50 + đai ốc tự hãm, lỗ Ø3,4 xuyên dầm, lắp cầu trước ống. Đầu tuýp Ø8 sát bệ, đai ốc chỉ dư 0,075 mm mỗi phía. Chưa duyệt khe lắp.
+- S3 tâm vít Y294,18 Z67,4/95,4 mm. Hở long đen 1,50 mm, tuýp 1 mm. Gá trước ước 93,4 g. Cần đo sai số in và thử tải thực tế. [SP9016](https://thietbidienmang.com/ong-luon-day-dien-sino-phi-16-luc-nen-750n-sp9016) là lựa chọn đối chiếu, chưa duyệt thay nhôm.
