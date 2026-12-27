@@ -93,3 +93,10 @@ Nguồn tham khảo M3: [puly 36T/40T](https://shopee.vn/product/319188722/28306
 
 - M4 tạm khóa leo. Với 2,4 kg, a = 0,5 m/s², cáp 2:1, R18, η = 0,70, dự phòng ×2, yêu cầu tại TT khoảng 0,0795 N·m và tại tang 0,4454 N·m. Kiểm tra mô-men có tải, lực giữ cóc độc lập, độ võng má, độ rơ và thử trên bệ có giữ tải phụ trước khi duyệt. Không coi khớp tỷ số là đạt tải.
 - Khi chốt mã, ghi ngày, shop, SKU, số lượng, giá thực trả, ảnh đo, cân từng món, bản vẽ tâm trục và kết quả thử. Danh mục này chưa phải lệnh đặt hàng hoặc bản chế tạo.
+
+## QA6 — Điện và giữ dây (dự kiến, chưa duyệt mua)
+
+- Ưu tiên mua puly GT2 hai vành cho đai rộng 6 mm. Đối chiếu bước răng, số răng, lỗ trục ngoài và khoảng lọt giữa vành trước khi đặt.
+- Tời dùng cáp Ø1,2 mm. Ưu tiên mua puly rãnh U có hai gờ, R tâm cáp 9,6 mm, thêm chặn chống bật. Kiểm tra tải và bán kính uốn cho phép theo loại cáp.
+- In thử khay mạch tháo được, kẹp dây W01–08, mẫu tang rãnh xoắn bước 1,32 mm, đáy rãnh Ø24, lòng 16, vành Ø31. Chưa duyệt tang in để treo tải.
+- 7 vòng hữu ích cộng 3 vòng giữ, thu danh định 554,2 mm cho hành trình 260 mm kiểu 2:1. Kiểm tra góc dẫn, neo và trượt thực tế trước khi chốt.
