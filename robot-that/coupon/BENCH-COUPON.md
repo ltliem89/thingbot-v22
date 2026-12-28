@@ -7,6 +7,7 @@ Căn cứ: `docs/THAM-DINH-CHOT-NOI-VA-IN-350.md`, `docs/KIEM-DOC-LAP-IN350-COMM
 `docs/SUA-GAM-CASTER.md`, `docs/SUA-THU-XA-FIFO.md`, `docs/SUA-CO-LEO.md`,
 `docs/SUA-DIEN-MASS-CG.md`, `docs/TONG-HOP-SUA-28-12.md`.
 Ghi evidence theo `evidence/CHECKLIST-EVIDENCE.md`.
+Chuẩn khớp/lắp ráp: `docs/CHUAN-KHOP-KET-NOI-LAP-RAP.md`; STL/STEP coupon khớp: `coupon/khop-coupon/`.
 
 ## 0. Quy tắc chung (áp cho mọi coupon)
 

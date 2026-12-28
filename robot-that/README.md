@@ -7,6 +7,8 @@ Cấu hình: 2 bánh vàng Ø65 + 2 caster mini trước, M1-M4 TT 1:90 trục �
 Liêm duyệt thực hiện quy trình 06:49 28/12/2026: đưa Drive trước rồi push GitHub ltliem89/thingbot-v22 thư mục robot-that/. Chưa mua, chưa in thật khi chưa có máy/kit.
 
 ## File dùng được ngay
+- `docs/CHUAN-KHOP-KET-NOI-LAP-RAP.md` — chuẩn khớp âm dương/chốt/vít/insert/đai ốc kẹp, bảng khớp toàn xe, thứ tự lắp/tháo sửa.
+- `coupon/khop-coupon/` — STL/STEP coupon khớp C0+/C7 + script sinh.
 - `coupon/BENCH-COUPON.md` — coupon C0–C8 bàn in 350/vùng 330: từng cụm kích thước, vật liệu, hướng in, quy trình, PASS/FAIL/STOP, số đo ghi + bench nguyên mẫu + mẫu phiếu coupon.
 - `bom/BOM-MUA-VN.md` — BOM mua VN theo cổng: TT 1:90, MG996R 180°, MG90S + SG90 dự phòng, caster, puly/đai GT2, vòng bi 625ZZ/626ZZ, nhựa/nhôm/trục/tấm, thiết bị kiểm; giá đã thấy vs `CHƯA GIÁ`, checklist hỏi shop.
 - `evidence/CHECKLIST-EVIDENCE.md` — checklist evidence ảnh/video/log/cân theo cổng G0–G4 và coupon C0–C8, quy tắc đặt tên/một bản hiện hành, mẫu `can.csv`.
