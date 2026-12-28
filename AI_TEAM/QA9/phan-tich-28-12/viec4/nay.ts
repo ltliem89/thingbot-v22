@@ -1,0 +1,2 @@
+// Hệ số nảy thực sinh ra bởi ζ trong mô hình tiếp xúc (rơi thẳng xuống mặt phẳng, 1880 mm/s, h = 0,2 ms)
+const m = .0027, K = 4.2, h = .0002, w = Math.sqrt(K * 1000 / m); for (const [t, z] of [['ζ 0,85 (gốc)', .85], ...[.3, .5, .6, .7, .8, .9].map(e => [`ζ đặt cho e=${e}`, -Math.log(e) / Math.hypot(Math.PI, Math.log(e))])] as any) { let y = 0, v = -1880, n = 0; do { const a = Math.max(0, K * -y * 1000 / m - 2 * z * w * v) - 9810; v += a * h; y += v * h; } while (y < 0 && n++ < 1e5); console.log(t, 'ζ', z.toFixed(3), '→ nảy thực', (v / 1880).toFixed(2)); }

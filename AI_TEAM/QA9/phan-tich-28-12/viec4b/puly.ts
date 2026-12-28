@@ -1,0 +1,23 @@
+// Khe puly rulo 40T/50T và 16T/20T với xe (phần đầu giống p1.ts). Khe P1 (share9, M3 cải tiến) với cụm tay cờ FA1–FA6 và thang TH/BX mới. Cột ở (x,z) nhập vào.
+import { load } from '../viec1/chung'; import { part, meshes, dist, type Part, type Tri } from '../viec1/hinhhoc'; import * as fs from 'node:fs';
+const K = await import('C:/3D/AI_TEAM/QA9/share9/src/domain/f1FullKinematics.ts'); const H = import.meta.dir + '/stl/';
+type M = (x: number, y: number, z: number) => number[];
+export function stl(f: string, T: M, name = f): Part { const b = fs.readFileSync(H + f); const tris: Tri[] = [], B = new Float64Array([1e9, 1e9, 1e9, -1e9, -1e9, -1e9]); let P: number[][] = [];
+  const add = () => { const v = new Float64Array(9), q = new Float64Array([1e9, 1e9, 1e9, -1e9, -1e9, -1e9]); P.forEach((w, k) => { const c = T(w[1], w[2], w[0]); c.forEach((x, a) => { v[k * 3 + a] = x; q[a] = Math.min(q[a], x); q[a + 3] = Math.max(q[a + 3], x); B[a] = Math.min(B[a], x); B[a + 3] = Math.max(B[a + 3], x); }); });
+    const a = [3, 4, 5].map(i => v[i] - v[i - 3]), c = [6, 7, 8].map(i => v[i] - v[i - 6]); if (Math.hypot(a[1] * c[2] - a[2] * c[1], a[2] * c[0] - a[0] * c[2], a[0] * c[1] - a[1] * c[0]) > 1e-9) tris.push({ v, b: q }); P = []; };
+  const n = b.readUInt32LE(80); if (84 + n * 50 !== b.length) { for (const m of b.toString().matchAll(/vertex\s+(\S+)\s+(\S+)\s+(\S+)/g)) { P.push([+m[1], +m[2], +m[3]]); if (P.length === 3) add(); } } else for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) { const o = 84 + i * 50 + 12 + k * 12; P.push([b.readFloatLE(o), b.readFloatLE(o + 4), b.readFloatLE(o + 8)]); } add(); }
+  if (!tris.length) throw Error('rỗng ' + f); return { name, tris, b: B }; }
+const id: M = (x, y, z) => [x, y, z]; const F = fs.readdirSync(H);
+const moi = F.filter(f => /^(tinh|th_|bx)/.test(f)).map(f => stl(f, id, 'MỚI ' + f.replace('.stl', '')));
+const L = 228, PZ = 80, PY = 200; const tay: Part[] = []; for (let th = -6; th <= 154; th += 8) { const r = th * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); tay.push(stl('tay_FA3.stl', (x, y, z) => [x, PY + z * s + y * c, PZ + z * c - y * s], `FA3 góc ${th}`)); for (const f of F.filter(f => f.startsWith('dau_') && f !== 'dau_co2.stl')) tay.push(stl(f, (x, y, z) => [x, y + PY + L * s, z + PZ + L * c], `${f} góc ${th}`)); }
+const { f1, all } = await load('share9', 'improved');
+const CU = /mount_M1|mount_M2|mount_M3|^M[123]_|mount_S4|^S4_|^S2_|mount_S2|elev_rail_|f1_pulley_[rl]_|bslo_shaft|bshi_shaft|W06|wheel_left|wheel_right|flag/i;
+const isP = (n: string) => n.startsWith('qa9_p1_') || n === 'f1_u_post_1'; if (process.argv[2] === 'ds') { for (const m of meshes(f1.robotGroup, m => isP(m.name))) { const p = part(m); console.log(m.name, m.geometry.type, Array.from(p.b).map(v => v.toFixed(1)).join(' ')); } }
+const giu = all.filter((p: Part) => !isP(p.name) && !CU.test(p.name) && !/paddle/.test(p.name)); console.log('vật cũ giữ lại', giu.length, 'bỏ', all.length - giu.length, 'vật mới', moi.length);
+
+import * as THREE from 'three';
+const tru = (n: string, x0: number, x1: number, y: number, z: number, r: number) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, x1 - x0, 48)); m.rotation.z = Math.PI / 2; m.position.set((x0 + x1) / 2, y, z); m.updateMatrixWorld(true); return part(m, n); };
+const BO = /intake_pulley|intake_drive_belt|intake_tension|tensioner_pivot|tens_spring|rev_shaft|rev_gear_top|front_roller_shaft|chassis_rail_right/i; const S = [...giu, ...moi].filter((p: Part) => !BO.test(p.name) && p.b[0] < -70);
+for (const [t, r1, r2, jz, jy] of [['16T/40T', 16 / Math.PI + 2.4, 40 / Math.PI + 2.5, -1.6, 67.94], ['20T/50T', 20 / Math.PI + 2.4, 50 / Math.PI + 2.5, -1.46, 67.95]] as any) for (const [ten, r, y, z] of [['puly nhỏ', r1, jy, jz], ['puly rulo, hạ', r2, 62, 115], ['puly rulo, nhấc 10', r2, 72, 115]] as any) { const c = tru(ten, -87.8, -79.2, y, z, r); const R = S.map(p => [dist(c, p, 6)?.d, p.name]).filter(a => a[0] !== undefined).sort((a: any, b: any) => a[0] - b[0]).slice(0, 7); console.log(t, ten, R.map((a: any) => `${a[0].toFixed(2)} ${a[1]}`).join(' ; ')); }
+const g = tru('g', -87.8, -79.2, 62, 115, 50 / Math.PI + 2.5), g0 = tru('g0', -87.8, -79.2, 62, 115, 40 / Math.PI + 2.5); console.log('\nmọi vật ≤3 mm quanh 50T, so với 40T:'); for (const p of S) { const a = dist(g, p, 3)?.d; if (a === undefined) continue; const b = dist(g0, p, 12)?.d; if ((b ?? 99) > .01 || p.name === '?') console.log(p.name, '50T', a.toFixed(2), '40T', b?.toFixed(2) ?? '>12', 'hộp', Array.from(p.b).map(v => v.toFixed(1)).join(' ')); }
+for (const p of S) if (/roller_arm_right|front_spring_right|stop_.*right|606zz_r$/.test(p.name)) console.log(p.name, Array.from(p.b).map(v => v.toFixed(1)).join(' '));

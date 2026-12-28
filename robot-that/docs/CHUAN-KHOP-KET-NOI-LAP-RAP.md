@@ -91,10 +91,10 @@ không trượt khớp, dấu sơn không đổi.
 | Pivot tay cờ | Hai má PETG 3 cách nhau = tay 20 + khe 0,3/bên, 1×625 mỗi má, trục D5 + collar hai đầu | Rơ đầu tay ≤0,5 |
 | Thanh song song + hàm kẹp | Tie mắt trâu + bạc POM, chốt D4 hai má + e-clip; kẹp cách đầu cột 55–60, hàm ≥30 lót TPU, lò xo 15–25 N, float ngang ±8–10/dọc ±5 rãnh POM khe 0,15/bên | Cờ ≥27/30, cột ≤5° khi cắm, nhả sau cữ sâu 35–40 |
 | Chân cột cờ | Mộng sâu 5 vào đế + 2×M3 xuyên+nyloc; brace collar 2 nửa M3 | Rơ đầu cột ≤1 |
-| Cột leo trượt | Pad POM hai đầu khe 0,15/bên, overlap ≥100, collar kẹp vít hai đầu, chốt khóa ăn hai thành + bạc; đế cột liền gusset, mộng sâu 5 + 4×M4 xuyên/cột | Cản trượt ≤1,5 N; Đất 430 BLOCKED, không khóa dài cột |
+| Cột leo trượt | Pad POM hai đầu khe 0,15/bên, overlap ≥100, collar kẹp vít hai đầu, chốt khóa ăn hai thành + bạc; đế cột liền gusset, mộng sâu 5 + 4×M4 xuyên/cột | Cản trượt ≤1,5 N; chờ đo xà thật, không khóa dài cột |
 | Móc/xà + latch | Tai hai má 3 + gusset, roller trục D5+625 seat riêng, chốt khóa thép D5 + lò xo + retainer, S5 chỉ đóng/mở mất điện vẫn khóa; finger pivot D4 hai má lò xo ép đóng | Giữ tải 60 s mất điện không tuột |
 | Tời + pawl | Một trục thép D6: 626–puly 80T–tang r13–ratchet 24T–626, khóa quay flat+vít chí/chốt ngang, collar hai đầu; 2 pawl thép dày 3 lệch nửa bước 7,5°, pivot D5 hai tai + bạc, ăn răng ≥2,5 | Tụt ≤2, neo cáp ≥40 N, 30 chu trình |
-| Gá servo S1–S5 | Hai má 2,5–3, MG996R lòng 20,4 / MG90S lòng 12,7 + shim SG90, thanh chặn tai 2×M3 cách ≥40, horn trống +5, tháo một phía | Tháo/lắp ≤5 phút/con, lặp góc ≤0,5° |
+| Gá servo S1–S5 | Hai má 2,5–3, MG996R lòng 20,4 / SG90 lòng theo thân đo thật + 0,4–0,6, thanh chặn tai 2×M3 cách ≥40, horn trống +5, tháo một phía | Tháo/lắp ≤5 phút/con, lặp góc ≤0,5° |
 | Khay ThingBot/PS2/pin/công tắc | Khay liền sàn hạ thấp, mộng + 4×M3 insert boss ≥Ø7,5, nắp PET bắt vít; pin hai cell cạnh nhau đế liền sàn + đai giữ + rãnh trim ±12 khóa vít; PS2 hai thành + đai giữ; công tắc thò ngoài pose gập | Tháo mạch/pin ≤5 phút không tháo khung |
 | Máng dây | Liên tục trunk lòng ≥20×15, nhánh ≥15×15, cua R≥30 dưỡng kiểm, tai dây rút mỗi 80–100 + tại cua + cách đầu nối 20–30, vòng chùng qua khớp động +20, nhãn hai đầu | Quay tay đủ hành trình mọi khớp trước cấp điện |
 
@@ -142,6 +142,6 @@ ngàm PETG 50/50 không nứt/trắng, lực đóng 5–15 N/ngàm, giữ 15–3
 
 CAD tích hợp một bản hiện hành + STL/STEP F1–F11 chưa có; đo G0 caster
 pitch/trail/H, hốc bánh Ø65, bóng max, dây servo/TT, insert/vít/đai ốc thật;
-Đất 430/xà 650 chưa định nghĩa; MG90S chờ BTC (SG90 qua C3/C8 thật);
+xà 650 chưa rõ tâm hay mặt trên; S2/S3 dùng SG90, phải qua C3/C8 thật;
 mass/CG/caster tích hợp chưa cân. Thứ tự: khóa CAD theo chuẩn này → G0 →
 C0/C7 khớp → C1–C6/C8 cụm → hướng dẫn lắp từ coupon thật → in/lắp toàn xe.

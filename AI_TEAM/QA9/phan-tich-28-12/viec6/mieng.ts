@@ -1,0 +1,2 @@
+import * as fs from 'fs'; import { getChuteFrame610 } from 'C:/3D/AI_TEAM/QA9/share9/src/domain/m3ChuteAndTray3D.ts'; const F: any = getChuteFrame610(); console.log(F);
+const r = fs.readFileSync(import.meta.dir + '/../viec4/quydao_bo_tran_bong1.csv', 'utf8').trim().split('\n').slice(1).map(l => l.split(',').slice(0, 4).map(Number)); for (const lz of [-10, 0, 3, 10]) { const i = r.findIndex(a => a[3] >= F.chZ1 + lz); const a = r[i - 1], b = r[i + 1], d = b[0] - a[0]; console.log('z miệng', lz, 'ngang', Math.hypot(b[1] - a[1], b[3] - a[3]) / d, 'đứng', (b[2] - a[2]) / d); }

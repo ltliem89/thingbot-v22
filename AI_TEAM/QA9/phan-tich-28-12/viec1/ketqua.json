@@ -1,0 +1,2294 @@
+{
+ "main/original": {
+  "p1Parts": 28,
+  "postBox": [
+   -46.5,
+   62,
+   -14.5,
+   -41.5,
+   308.398,
+   -9.5
+  ],
+  "staticNear": [
+   {
+    "a": "f1_u_post_1",
+    "b": "f1_belt_right",
+    "d": 0,
+    "at": [
+     -46.5,
+     62,
+     -9.7
+    ]
+   },
+   {
+    "a": "f1_u_post_1",
+    "b": "S4_support_post",
+    "d": 0,
+    "at": [
+     -41.5,
+     270.1,
+     -9.5
+    ]
+   },
+   {
+    "a": "f1_u_post_1",
+    "b": "S4_support_bearing",
+    "d": 0,
+    "at": [
+     -41.5,
+     264.5,
+     -9.5
+    ]
+   },
+   {
+    "a": "qa9_p1_saddle",
+    "b": "f1_u_trough_channel",
+    "d": 0,
+    "at": [
+     3.5,
+     308.7,
+     -13.4
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_top_chord",
+    "b": "chassis_rail_right",
+    "d": 0,
+    "at": [
+     -80,
+     61.8,
+     -21
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_mid_web",
+    "b": "chassis_rail_right",
+    "d": 0,
+    "at": [
+     -80,
+     56.8,
+     -14.5
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_bot_chord",
+    "b": "chassis_rail_right",
+    "d": 0,
+    "at": [
+     -80,
+     48.7,
+     -14.5
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bridge_flange",
+    "b": "chassis_rail_right",
+    "d": 0,
+    "at": [
+     -80,
+     58.5,
+     -16
+    ]
+   },
+   {
+    "a": "f1_u_post_1",
+    "b": "f1_u_trough_channel",
+    "d": 0.103,
+    "at": [
+     -43.5,
+     308.4,
+     -14.5
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_0_shaft",
+    "b": "chassis_rail_right",
+    "d": 0.195,
+    "at": [
+     -84,
+     51.8,
+     -17
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_1_shaft",
+    "b": "chassis_rail_right",
+    "d": 0.195,
+    "at": [
+     -82.6,
+     57.2,
+     -18.5
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_top_chord",
+    "b": "qa7_s4_tower_post",
+    "d": 0.2,
+    "at": [
+     -80,
+     61.8,
+     -21
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_top_chord",
+    "b": "qa7_s4_rail_foot",
+    "d": 0.2,
+    "at": [
+     -80,
+     61.8,
+     -17
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bridge_flange",
+    "b": "qa7_s4_tower_post",
+    "d": 0.2,
+    "at": [
+     -80,
+     61.8,
+     -21
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bridge_flange",
+    "b": "qa7_s4_rail_foot",
+    "d": 0.2,
+    "at": [
+     -80,
+     61.8,
+     -17
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_0_nut",
+    "b": "chassis_rail_right",
+    "d": 0.225,
+    "at": [
+     -84.2,
+     50.5,
+     -15
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_1_nut",
+    "b": "chassis_rail_right",
+    "d": 0.225,
+    "at": [
+     -84.2,
+     58.5,
+     -15
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_bot_chord",
+    "b": "f1_pulley_r_lo_fl_r",
+    "d": 0.441,
+    "at": [
+     -51.3,
+     48,
+     -14.5
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_bot_chord",
+    "b": "f1_pulley_r_lo_fl_l",
+    "d": 0.441,
+    "at": [
+     -43.7,
+     48,
+     -14.5
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_bot_chord",
+    "b": "M2_cradle_plate",
+    "d": 0.5,
+    "at": [
+     -49.6,
+     47.2,
+     -16.1
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_mid_web",
+    "b": "f1_pulley_r_lo_fl_r",
+    "d": 1.119,
+    "at": [
+     -51,
+     52.3,
+     -14.5
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_mid_web",
+    "b": "f1_pulley_r_lo_fl_l",
+    "d": 1.119,
+    "at": [
+     -43.4,
+     52.3,
+     -14.5
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_1_nut",
+    "b": "qa7_s4_rail_foot",
+    "d": 1.141,
+    "at": [
+     -84.2,
+     60.9,
+     -17
+    ]
+   },
+   {
+    "a": "qa9_p1_ear_plate",
+    "b": "f1_u_trough_channel",
+    "d": 1.374,
+    "at": [
+     -43.5,
+     306.4,
+     -19
+    ]
+   },
+   {
+    "a": "qa9_p1_top_collar_arm",
+    "b": "f1_u_trough_channel",
+    "d": 1.531,
+    "at": [
+     -40.7,
+     306.4,
+     -18
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_bot_chord",
+    "b": "f1_belt_right",
+    "d": 1.946,
+    "at": [
+     -50,
+     48.4,
+     -14.5
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_1_shaft",
+    "b": "qa7_s4_rail_foot",
+    "d": 2,
+    "at": [
+     -80,
+     60,
+     -17.8
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_1_nut",
+    "b": "qa7_s4_tower_post",
+    "d": 2.195,
+    "at": [
+     -84.2,
+     60.9,
+     -19.1
+    ]
+   },
+   {
+    "a": "qa9_p1_ear_gusset",
+    "b": "f1_u_trough_channel",
+    "d": 2.235,
+    "at": [
+     -41,
+     306.4,
+     -13.5
+    ]
+   },
+   {
+    "a": "qa9_p1_top_gusset",
+    "b": "f1_u_trough_channel",
+    "d": 2.235,
+    "at": [
+     -40.5,
+     306.4,
+     -13.5
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_0_shaft",
+    "b": "M2_cradle_plate",
+    "d": 2.3,
+    "at": [
+     -49.6,
+     49,
+     -17.8
+    ]
+   },
+   {
+    "a": "qa9_p1_post_clamp",
+    "b": "f1_belt_right",
+    "d": 2.436,
+    "at": [
+     -44,
+     63,
+     -11.9
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_0_shaft",
+    "b": "f1_pulley_r_lo_fl_r",
+    "d": 2.457,
+    "at": [
+     -50.6,
+     50.5,
+     -16.3
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_0_shaft",
+    "b": "f1_pulley_r_lo_fl_l",
+    "d": 2.457,
+    "at": [
+     -43,
+     50.5,
+     -16.3
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_mid_web",
+    "b": "f1_belt_right",
+    "d": 2.524,
+    "at": [
+     -50,
+     52.3,
+     -14.5
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_top_chord",
+    "b": "qa7_s4_foot_gusset_front",
+    "d": 2.559,
+    "at": [
+     -80,
+     61.8,
+     -15.3
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bridge_flange",
+    "b": "qa7_s4_foot_gusset_front",
+    "d": 2.559,
+    "at": [
+     -80,
+     61.8,
+     -15.3
+    ]
+   },
+   {
+    "a": "f1_u_post_1",
+    "b": "f1_pulley_r_lo_fl_l",
+    "d": 2.938,
+    "at": [
+     -43.4,
+     62,
+     -9.5
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_0_head",
+    "b": "f1_pulley_r_lo_fl_l",
+    "d": 2.961,
+    "at": [
+     -40,
+     50.5,
+     -15
+    ]
+   }
+  ],
+  "belt_right": {
+   "d": 0,
+   "a": "f1_u_post_1",
+   "b": "f1_belt_right",
+   "at": [
+    -46.5,
+    62,
+    -9.7
+   ]
+  },
+  "belt_left": {
+   "d": 41.089,
+   "a": "qa9_p1_rail_bolt_0_head",
+   "b": "f1_belt_left",
+   "at": [
+    -37,
+    50.5,
+    -15
+   ]
+  },
+  "W06a": {
+   "d": 23.298,
+   "a": "qa9_p1_bot_gusset",
+   "b": "wire_W06a_s4",
+   "at": [
+    -50.2,
+    69.5,
+    -19.3
+   ]
+  },
+  "W06b": {
+   "d": 21.185,
+   "a": "qa9_p1_bridge_top_chord",
+   "b": "wire_W06b_s2",
+   "at": [
+    -69.4,
+    61.8,
+    -21
+   ]
+  },
+  "W06all": [
+   "wire_W06a_s4",
+   "qa6_cclip_W06_W06a_s4_0",
+   "qa6_cclip_W06_W06a_s4_1",
+   "wire_W06b_s2",
+   "qa6_cclip_W06_W06b_s2_0"
+  ],
+  "S4_body": {
+   "d": 3.5,
+   "a": "f1_u_post_1",
+   "b": "S4_body",
+   "at": [
+    -46.5,
+    255.4,
+    -14.5
+   ]
+  },
+  "S4_all": {
+   "d": 0,
+   "a": "f1_u_post_1",
+   "b": "S4_support_post",
+   "at": [
+    -41.5,
+    270.1,
+    -9.5
+   ]
+  },
+  "W06byPart": [],
+  "S4toPost": {
+   "b": "S4_support_post",
+   "d": 0,
+   "at": [
+    -41.5,
+    270.1,
+    -9.5
+   ]
+  },
+  "S4opp": [
+   {
+    "b": "S4_support_post",
+    "d": 0,
+    "box": [
+     -41.5,
+     246.07,
+     -21,
+     -37.5,
+     270.07,
+     1
+    ]
+   },
+   {
+    "b": "S4_support_bearing",
+    "d": 0,
+    "box": [
+     -42,
+     251.669,
+     -16.5,
+     -37,
+     264.471,
+     -3.5
+    ]
+   }
+  ],
+  "paddle": {
+   "d": 0,
+   "s": 447.25,
+   "a": "f1_u_post_1",
+   "at": [
+    -41.5,
+    178.7,
+    -9.5
+   ],
+   "pad": [
+    -41.5,
+    178.7,
+    -9.5
+   ]
+  },
+  "offsets": [
+   0,
+   60,
+   122,
+   182,
+   244,
+   304,
+   366,
+   426,
+   488,
+   548
+  ],
+  "laneX": 0,
+  "phase": {
+   "min": 0,
+   "at": 0,
+   "maxOverPhase": 0
+  },
+  "S2": {
+   "deg": 0,
+   "s2": {
+    "d": 11,
+    "a": "f1_u_post_1",
+    "b": "S2_body",
+    "at": [
+     -46.5,
+     124.6,
+     -14.5
+    ]
+   },
+   "all": {
+    "d": 11,
+    "a": "f1_u_post_1",
+    "b": "S2_body",
+    "at": [
+     -46.5,
+     124.6,
+     -14.5
+    ]
+   }
+  },
+  "arm": {
+   "deg": 0,
+   "s2": {
+    "d": 11,
+    "a": "f1_u_post_1",
+    "b": "S2_body",
+    "at": [
+     -46.5,
+     124.6,
+     -14.5
+    ]
+   },
+   "all": {
+    "d": 11,
+    "a": "f1_u_post_1",
+    "b": "S2_body",
+    "at": [
+     -46.5,
+     124.6,
+     -14.5
+    ]
+   }
+  },
+  "S2at0": {
+   "d": 11,
+   "a": "f1_u_post_1",
+   "b": "S2_body",
+   "at": [
+    -46.5,
+    124.6,
+    -14.5
+   ]
+  }
+ },
+ "main/improved": {
+  "p1Parts": 28,
+  "postBox": [
+   -46.5,
+   62,
+   -14.5,
+   -41.5,
+   308.398,
+   -9.5
+  ],
+  "staticNear": [
+   {
+    "a": "f1_u_post_1",
+    "b": "f1_belt_right",
+    "d": 0,
+    "at": [
+     -46.5,
+     62,
+     -9.7
+    ]
+   },
+   {
+    "a": "f1_u_post_1",
+    "b": "S4_support_post",
+    "d": 0,
+    "at": [
+     -41.5,
+     270.1,
+     -9.5
+    ]
+   },
+   {
+    "a": "f1_u_post_1",
+    "b": "S4_support_bearing",
+    "d": 0,
+    "at": [
+     -41.5,
+     264.5,
+     -9.5
+    ]
+   },
+   {
+    "a": "qa9_p1_saddle",
+    "b": "f1_u_trough_channel",
+    "d": 0,
+    "at": [
+     3.5,
+     308.7,
+     -13.4
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_top_chord",
+    "b": "chassis_rail_right",
+    "d": 0,
+    "at": [
+     -80,
+     61.8,
+     -21
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_mid_web",
+    "b": "chassis_rail_right",
+    "d": 0,
+    "at": [
+     -80,
+     56.8,
+     -14.5
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_bot_chord",
+    "b": "chassis_rail_right",
+    "d": 0,
+    "at": [
+     -80,
+     48.7,
+     -14.5
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bridge_flange",
+    "b": "chassis_rail_right",
+    "d": 0,
+    "at": [
+     -80,
+     58.5,
+     -16
+    ]
+   },
+   {
+    "a": "f1_u_post_1",
+    "b": "f1_u_trough_channel",
+    "d": 0.103,
+    "at": [
+     -43.5,
+     308.4,
+     -14.5
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_0_shaft",
+    "b": "chassis_rail_right",
+    "d": 0.195,
+    "at": [
+     -84,
+     51.8,
+     -17
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_1_shaft",
+    "b": "chassis_rail_right",
+    "d": 0.195,
+    "at": [
+     -82.6,
+     57.2,
+     -18.5
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_top_chord",
+    "b": "qa7_s4_tower_post",
+    "d": 0.2,
+    "at": [
+     -80,
+     61.8,
+     -21
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_top_chord",
+    "b": "qa7_s4_rail_foot",
+    "d": 0.2,
+    "at": [
+     -80,
+     61.8,
+     -17
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bridge_flange",
+    "b": "qa7_s4_tower_post",
+    "d": 0.2,
+    "at": [
+     -80,
+     61.8,
+     -21
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bridge_flange",
+    "b": "qa7_s4_rail_foot",
+    "d": 0.2,
+    "at": [
+     -80,
+     61.8,
+     -17
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_0_nut",
+    "b": "chassis_rail_right",
+    "d": 0.225,
+    "at": [
+     -84.2,
+     50.5,
+     -15
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_1_nut",
+    "b": "chassis_rail_right",
+    "d": 0.225,
+    "at": [
+     -84.2,
+     58.5,
+     -15
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_bot_chord",
+    "b": "f1_pulley_r_lo_fl_r",
+    "d": 0.441,
+    "at": [
+     -51.3,
+     48,
+     -14.5
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_bot_chord",
+    "b": "f1_pulley_r_lo_fl_l",
+    "d": 0.441,
+    "at": [
+     -43.7,
+     48,
+     -14.5
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_bot_chord",
+    "b": "M2_cradle_plate",
+    "d": 0.5,
+    "at": [
+     -49.6,
+     47.2,
+     -16.1
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_mid_web",
+    "b": "f1_pulley_r_lo_fl_r",
+    "d": 1.119,
+    "at": [
+     -51,
+     52.3,
+     -14.5
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_mid_web",
+    "b": "f1_pulley_r_lo_fl_l",
+    "d": 1.119,
+    "at": [
+     -43.4,
+     52.3,
+     -14.5
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_1_nut",
+    "b": "qa7_s4_rail_foot",
+    "d": 1.141,
+    "at": [
+     -84.2,
+     60.9,
+     -17
+    ]
+   },
+   {
+    "a": "qa9_p1_ear_plate",
+    "b": "f1_u_trough_channel",
+    "d": 1.374,
+    "at": [
+     -43.5,
+     306.4,
+     -19
+    ]
+   },
+   {
+    "a": "qa9_p1_top_collar_arm",
+    "b": "f1_u_trough_channel",
+    "d": 1.531,
+    "at": [
+     -40.7,
+     306.4,
+     -18
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_bot_chord",
+    "b": "f1_belt_right",
+    "d": 1.946,
+    "at": [
+     -50,
+     48.4,
+     -14.5
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_1_shaft",
+    "b": "qa7_s4_rail_foot",
+    "d": 2,
+    "at": [
+     -80,
+     60,
+     -17.8
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_1_nut",
+    "b": "qa7_s4_tower_post",
+    "d": 2.195,
+    "at": [
+     -84.2,
+     60.9,
+     -19.1
+    ]
+   },
+   {
+    "a": "qa9_p1_ear_gusset",
+    "b": "f1_u_trough_channel",
+    "d": 2.235,
+    "at": [
+     -41,
+     306.4,
+     -13.5
+    ]
+   },
+   {
+    "a": "qa9_p1_top_gusset",
+    "b": "f1_u_trough_channel",
+    "d": 2.235,
+    "at": [
+     -40.5,
+     306.4,
+     -13.5
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_0_shaft",
+    "b": "M2_cradle_plate",
+    "d": 2.3,
+    "at": [
+     -49.6,
+     49,
+     -17.8
+    ]
+   },
+   {
+    "a": "qa9_p1_post_clamp",
+    "b": "f1_belt_right",
+    "d": 2.436,
+    "at": [
+     -44,
+     63,
+     -11.9
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_0_shaft",
+    "b": "f1_pulley_r_lo_fl_r",
+    "d": 2.457,
+    "at": [
+     -50.6,
+     50.5,
+     -16.3
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_0_shaft",
+    "b": "f1_pulley_r_lo_fl_l",
+    "d": 2.457,
+    "at": [
+     -43,
+     50.5,
+     -16.3
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_mid_web",
+    "b": "f1_belt_right",
+    "d": 2.524,
+    "at": [
+     -50,
+     52.3,
+     -14.5
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_top_chord",
+    "b": "qa7_s4_foot_gusset_front",
+    "d": 2.559,
+    "at": [
+     -80,
+     61.8,
+     -15.3
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bridge_flange",
+    "b": "qa7_s4_foot_gusset_front",
+    "d": 2.559,
+    "at": [
+     -80,
+     61.8,
+     -15.3
+    ]
+   },
+   {
+    "a": "f1_u_post_1",
+    "b": "f1_pulley_r_lo_fl_l",
+    "d": 2.938,
+    "at": [
+     -43.4,
+     62,
+     -9.5
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_0_head",
+    "b": "f1_pulley_r_lo_fl_l",
+    "d": 2.961,
+    "at": [
+     -40,
+     50.5,
+     -15
+    ]
+   }
+  ],
+  "belt_right": {
+   "d": 0,
+   "a": "f1_u_post_1",
+   "b": "f1_belt_right",
+   "at": [
+    -46.5,
+    62,
+    -9.7
+   ]
+  },
+  "belt_left": {
+   "d": 41.089,
+   "a": "qa9_p1_rail_bolt_0_head",
+   "b": "f1_belt_left",
+   "at": [
+    -37,
+    50.5,
+    -15
+   ]
+  },
+  "W06a": {
+   "d": 23.298,
+   "a": "qa9_p1_bot_gusset",
+   "b": "wire_W06a_s4",
+   "at": [
+    -50.2,
+    69.5,
+    -19.3
+   ]
+  },
+  "W06b": {
+   "d": 21.185,
+   "a": "qa9_p1_bridge_top_chord",
+   "b": "wire_W06b_s2",
+   "at": [
+    -69.4,
+    61.8,
+    -21
+   ]
+  },
+  "W06all": [
+   "wire_W06a_s4",
+   "qa6_cclip_W06_W06a_s4_0",
+   "qa6_cclip_W06_W06a_s4_1",
+   "wire_W06b_s2",
+   "qa6_cclip_W06_W06b_s2_0"
+  ],
+  "S4_body": {
+   "d": 3.5,
+   "a": "f1_u_post_1",
+   "b": "S4_body",
+   "at": [
+    -46.5,
+    255.4,
+    -14.5
+   ]
+  },
+  "S4_all": {
+   "d": 0,
+   "a": "f1_u_post_1",
+   "b": "S4_support_post",
+   "at": [
+    -41.5,
+    270.1,
+    -9.5
+   ]
+  },
+  "W06byPart": [],
+  "S4toPost": {
+   "b": "S4_support_post",
+   "d": 0,
+   "at": [
+    -41.5,
+    270.1,
+    -9.5
+   ]
+  },
+  "S4opp": [
+   {
+    "b": "S4_support_post",
+    "d": 0,
+    "box": [
+     -41.5,
+     246.07,
+     -21,
+     -37.5,
+     270.07,
+     1
+    ]
+   },
+   {
+    "b": "S4_support_bearing",
+    "d": 0,
+    "box": [
+     -42,
+     251.669,
+     -16.5,
+     -37,
+     264.471,
+     -3.5
+    ]
+   }
+  ],
+  "paddle": {
+   "d": 0,
+   "s": 424,
+   "a": "f1_u_post_1",
+   "at": [
+    -41.5,
+    199,
+    -9.5
+   ],
+   "pad": [
+    -41.5,
+    199,
+    -9.5
+   ]
+  },
+  "offsets": [
+   0,
+   122,
+   244,
+   366,
+   488
+  ],
+  "laneX": 0,
+  "phase": {
+   "min": 0,
+   "at": 0,
+   "maxOverPhase": 0
+  },
+  "S2": {
+   "deg": 0,
+   "s2": {
+    "d": 11,
+    "a": "f1_u_post_1",
+    "b": "S2_body",
+    "at": [
+     -46.5,
+     124.6,
+     -14.5
+    ]
+   },
+   "all": {
+    "d": 11,
+    "a": "f1_u_post_1",
+    "b": "S2_body",
+    "at": [
+     -46.5,
+     124.6,
+     -14.5
+    ]
+   }
+  },
+  "arm": {
+   "deg": 0,
+   "s2": {
+    "d": 11,
+    "a": "f1_u_post_1",
+    "b": "S2_body",
+    "at": [
+     -46.5,
+     124.6,
+     -14.5
+    ]
+   },
+   "all": {
+    "d": 11,
+    "a": "f1_u_post_1",
+    "b": "S2_body",
+    "at": [
+     -46.5,
+     124.6,
+     -14.5
+    ]
+   }
+  },
+  "S2at0": {
+   "d": 11,
+   "a": "f1_u_post_1",
+   "b": "S2_body",
+   "at": [
+    -46.5,
+    124.6,
+    -14.5
+   ]
+  }
+ },
+ "share9/original": {
+  "p1Parts": 35,
+  "postBox": [
+   -65.5,
+   62,
+   -45.8,
+   -60.5,
+   308.398,
+   -40.8
+  ],
+  "staticNear": [
+   {
+    "a": "f1_u_post_1",
+    "b": "wire_W06a_s4",
+    "d": 0,
+    "at": [
+     -60.5,
+     76.7,
+     -40.8
+    ]
+   },
+   {
+    "a": "qa9_p1_saddle",
+    "b": "f1_u_trough_channel",
+    "d": 0,
+    "at": [
+     3.5,
+     308.7,
+     -13.4
+    ]
+   },
+   {
+    "a": "qa9_p1_upper_link_x",
+    "b": "f1_u_trough_channel",
+    "d": 0.044,
+    "at": [
+     -43.5,
+     306.4,
+     -27.5
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_0_shaft",
+    "b": "chassis_rail_right",
+    "d": 0.195,
+    "at": [
+     -84,
+     51.8,
+     -17
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_1_shaft",
+    "b": "chassis_rail_right",
+    "d": 0.195,
+    "at": [
+     -82.6,
+     57.2,
+     -18.5
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_0_nut",
+    "b": "chassis_rail_right",
+    "d": 0.225,
+    "at": [
+     -84.2,
+     50.5,
+     -15
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_1_nut",
+    "b": "chassis_rail_right",
+    "d": 0.225,
+    "at": [
+     -84.2,
+     58.5,
+     -15
+    ]
+   },
+   {
+    "a": "f1_u_post_1",
+    "b": "wire_W06b_s2",
+    "d": 0.409,
+    "at": [
+     -60.5,
+     76.2,
+     -40.8
+    ]
+   },
+   {
+    "a": "f1_u_post_1",
+    "b": "S4_body",
+    "d": 0.45,
+    "at": [
+     -60.5,
+     268,
+     -40.8
+    ]
+   },
+   {
+    "a": "qa9_p1_upper_return",
+    "b": "f1_u_trough_channel",
+    "d": 0.827,
+    "at": [
+     -40.9,
+     306.4,
+     -22.5
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bridge_flange",
+    "b": "chassis_rail_right",
+    "d": 1.05,
+    "at": [
+     -79,
+     58.5,
+     -16.1
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bridge_flange",
+    "b": "qa7_s4_tower_post",
+    "d": 1.069,
+    "at": [
+     -79,
+     61.8,
+     -21
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bridge_flange",
+    "b": "qa7_s4_rail_foot",
+    "d": 1.069,
+    "at": [
+     -79,
+     61.8,
+     -17
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_1_nut",
+    "b": "qa7_s4_rail_foot",
+    "d": 1.141,
+    "at": [
+     -84.2,
+     60.9,
+     -17
+    ]
+   },
+   {
+    "a": "qa9_p1_ear_plate",
+    "b": "f1_u_trough_channel",
+    "d": 1.374,
+    "at": [
+     -43.5,
+     306.4,
+     -19
+    ]
+   },
+   {
+    "a": "qa9_p1_top_collar_arm",
+    "b": "f1_u_trough_channel",
+    "d": 1.531,
+    "at": [
+     -40.9,
+     306.4,
+     -18
+    ]
+   },
+   {
+    "a": "qa9_p1_lower_socket_back",
+    "b": "qa6_cclip_W02_W02b_m2_0",
+    "d": 1.665,
+    "at": [
+     -58.3,
+     61.5,
+     -48
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_1_shaft",
+    "b": "qa7_s4_rail_foot",
+    "d": 2,
+    "at": [
+     -80,
+     60,
+     -17.8
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_1_nut",
+    "b": "qa7_s4_tower_post",
+    "d": 2.195,
+    "at": [
+     -84.2,
+     60.9,
+     -19.1
+    ]
+   },
+   {
+    "a": "qa9_p1_ear_gusset",
+    "b": "f1_u_trough_channel",
+    "d": 2.235,
+    "at": [
+     -41,
+     306.4,
+     -13.5
+    ]
+   },
+   {
+    "a": "qa9_p1_top_gusset",
+    "b": "f1_u_trough_channel",
+    "d": 2.235,
+    "at": [
+     -40.5,
+     306.4,
+     -13.5
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_bot_chord",
+    "b": "M2_cradle_plate",
+    "d": 2.452,
+    "at": [
+     -55,
+     47.2,
+     -15.5
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_top_chord",
+    "b": "chassis_rail_right",
+    "d": 2.5,
+    "at": [
+     -77.5,
+     61.8,
+     -21
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_mid_web",
+    "b": "chassis_rail_right",
+    "d": 2.5,
+    "at": [
+     -77.5,
+     56.8,
+     -15.5
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_bot_chord",
+    "b": "chassis_rail_right",
+    "d": 2.5,
+    "at": [
+     -77.5,
+     48.7,
+     -15.5
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_top_chord",
+    "b": "qa7_s4_tower_post",
+    "d": 2.508,
+    "at": [
+     -77.5,
+     61.8,
+     -21
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_top_chord",
+    "b": "qa7_s4_rail_foot",
+    "d": 2.508,
+    "at": [
+     -77.5,
+     61.8,
+     -17
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_0_head",
+    "b": "M2_cradle_plate",
+    "d": 2.62,
+    "at": [
+     -55,
+     47.8,
+     -17.8
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bridge_flange",
+    "b": "qa7_s4_foot_gusset_front",
+    "d": 2.95,
+    "at": [
+     -79,
+     61.8,
+     -15.3
+    ]
+   }
+  ],
+  "belt_right": {
+   "d": 5.681,
+   "a": "qa9_p1_rail_bolt_0_head",
+   "b": "f1_belt_right",
+   "at": [
+    -55,
+    50.5,
+    -15
+   ]
+  },
+  "belt_left": {
+   "d": 50.2,
+   "a": "qa9_p1_saddle",
+   "b": "f1_belt_left",
+   "at": [
+    3.5,
+    307.5,
+    -5
+   ]
+  },
+  "W06a": {
+   "d": 0,
+   "a": "f1_u_post_1",
+   "b": "wire_W06a_s4",
+   "at": [
+    -60.5,
+    76.7,
+    -40.8
+   ]
+  },
+  "W06b": {
+   "d": 0.409,
+   "a": "f1_u_post_1",
+   "b": "wire_W06b_s2",
+   "at": [
+    -60.5,
+    76.2,
+    -40.8
+   ]
+  },
+  "W06all": [
+   "wire_W06a_s4",
+   "qa6_cclip_W06_W06a_s4_0",
+   "qa6_cclip_W06_W06a_s4_1",
+   "wire_W06b_s2",
+   "qa6_cclip_W06_W06b_s2_0"
+  ],
+  "S4_body": {
+   "d": 0.45,
+   "a": "f1_u_post_1",
+   "b": "S4_body",
+   "at": [
+    -60.5,
+    268,
+    -40.8
+   ]
+  },
+  "S4_all": {
+   "d": 0.45,
+   "a": "f1_u_post_1",
+   "b": "S4_body",
+   "at": [
+    -60.5,
+    268,
+    -40.8
+   ]
+  },
+  "W06byPart": [
+   {
+    "a": "f1_u_post_1",
+    "d": 0,
+    "w": "wire_W06a_s4",
+    "at": [
+     -60.5,
+     76.7,
+     -40.8
+    ]
+   },
+   {
+    "a": "qa9_p1_lower_socket_front",
+    "d": 4.564,
+    "w": "wire_W06b_s2",
+    "at": [
+     -58.6,
+     71,
+     -39.8
+    ]
+   },
+   {
+    "a": "qa9_p1_lower_socket_right",
+    "d": 4.566,
+    "w": "wire_W06b_s2",
+    "at": [
+     -58.9,
+     71,
+     -40.6
+    ]
+   },
+   {
+    "a": "qa9_p1_lower_link_body",
+    "d": 4.695,
+    "w": "wire_W06b_s2",
+    "at": [
+     -60.5,
+     71,
+     -38.6
+    ]
+   },
+   {
+    "a": "qa9_p1_lower_socket_left",
+    "d": 5.732,
+    "w": "wire_W06b_s2",
+    "at": [
+     -65.7,
+     71,
+     -40.6
+    ]
+   },
+   {
+    "a": "qa9_p1_lower_socket_back",
+    "d": 6.217,
+    "w": "wire_W06a_s4",
+    "at": [
+     -58.3,
+     71,
+     -46
+    ]
+   }
+  ],
+  "S4toPost": {
+   "b": "S4_body",
+   "d": 0.45,
+   "at": [
+    -60.5,
+    268,
+    -40.8
+   ]
+  },
+  "S4opp": [
+   {
+    "b": "S4_support_post",
+    "d": 27.442,
+    "box": [
+     -41.5,
+     246.07,
+     -21,
+     -37.5,
+     270.07,
+     1
+    ]
+   },
+   {
+    "b": "S4_support_bearing",
+    "d": 30.541,
+    "box": [
+     -42,
+     251.669,
+     -16.5,
+     -37,
+     264.471,
+     -3.5
+    ]
+   }
+  ],
+  "paddle": {
+   "d": 8,
+   "s": 562.75,
+   "a": "qa9_p1_bridge_top_chord",
+   "at": [
+    -55,
+    61.8,
+    -15.5
+   ],
+   "pad": [
+    -47,
+    61.8,
+    -15.5
+   ]
+  },
+  "offsets": [
+   0,
+   60,
+   122,
+   182,
+   244,
+   304,
+   366,
+   426,
+   488,
+   548
+  ],
+  "laneX": 0,
+  "phase": {
+   "min": 8,
+   "at": 14.75,
+   "maxOverPhase": 18.443
+  },
+  "S2": {
+   "deg": 0,
+   "s2": {
+    "d": 14.521,
+    "a": "f1_u_post_1",
+    "b": "S2_bracket",
+    "at": [
+     -65.5,
+     112.9,
+     -40.8
+    ]
+   },
+   "all": {
+    "d": 14.521,
+    "a": "f1_u_post_1",
+    "b": "S2_bracket",
+    "at": [
+     -65.5,
+     112.9,
+     -40.8
+    ]
+   }
+  },
+  "arm": {
+   "deg": 0,
+   "s2": {
+    "d": 14.521,
+    "a": "f1_u_post_1",
+    "b": "S2_bracket",
+    "at": [
+     -65.5,
+     112.9,
+     -40.8
+    ]
+   },
+   "all": {
+    "d": 14.521,
+    "a": "f1_u_post_1",
+    "b": "S2_bracket",
+    "at": [
+     -65.5,
+     112.9,
+     -40.8
+    ]
+   }
+  },
+  "S2at0": {
+   "d": 14.521,
+   "a": "f1_u_post_1",
+   "b": "S2_bracket",
+   "at": [
+    -65.5,
+    112.9,
+    -40.8
+   ]
+  }
+ },
+ "share9/improved": {
+  "p1Parts": 35,
+  "postBox": [
+   -65.5,
+   62,
+   -45.8,
+   -60.5,
+   308.398,
+   -40.8
+  ],
+  "staticNear": [
+   {
+    "a": "f1_u_post_1",
+    "b": "wire_W06a_s4",
+    "d": 0,
+    "at": [
+     -60.5,
+     76.7,
+     -40.8
+    ]
+   },
+   {
+    "a": "qa9_p1_saddle",
+    "b": "f1_u_trough_channel",
+    "d": 0,
+    "at": [
+     3.5,
+     308.7,
+     -13.4
+    ]
+   },
+   {
+    "a": "qa9_p1_upper_link_x",
+    "b": "f1_u_trough_channel",
+    "d": 0.044,
+    "at": [
+     -43.5,
+     306.4,
+     -27.5
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_0_shaft",
+    "b": "chassis_rail_right",
+    "d": 0.195,
+    "at": [
+     -84,
+     51.8,
+     -17
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_1_shaft",
+    "b": "chassis_rail_right",
+    "d": 0.195,
+    "at": [
+     -82.6,
+     57.2,
+     -18.5
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_0_nut",
+    "b": "chassis_rail_right",
+    "d": 0.225,
+    "at": [
+     -84.2,
+     50.5,
+     -15
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_1_nut",
+    "b": "chassis_rail_right",
+    "d": 0.225,
+    "at": [
+     -84.2,
+     58.5,
+     -15
+    ]
+   },
+   {
+    "a": "f1_u_post_1",
+    "b": "wire_W06b_s2",
+    "d": 0.409,
+    "at": [
+     -60.5,
+     76.2,
+     -40.8
+    ]
+   },
+   {
+    "a": "f1_u_post_1",
+    "b": "S4_body",
+    "d": 0.45,
+    "at": [
+     -60.5,
+     268,
+     -40.8
+    ]
+   },
+   {
+    "a": "qa9_p1_upper_return",
+    "b": "f1_u_trough_channel",
+    "d": 0.827,
+    "at": [
+     -40.9,
+     306.4,
+     -22.5
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bridge_flange",
+    "b": "chassis_rail_right",
+    "d": 1.05,
+    "at": [
+     -79,
+     58.5,
+     -16.1
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bridge_flange",
+    "b": "qa7_s4_tower_post",
+    "d": 1.069,
+    "at": [
+     -79,
+     61.8,
+     -21
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bridge_flange",
+    "b": "qa7_s4_rail_foot",
+    "d": 1.069,
+    "at": [
+     -79,
+     61.8,
+     -17
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_1_nut",
+    "b": "qa7_s4_rail_foot",
+    "d": 1.141,
+    "at": [
+     -84.2,
+     60.9,
+     -17
+    ]
+   },
+   {
+    "a": "qa9_p1_ear_plate",
+    "b": "f1_u_trough_channel",
+    "d": 1.374,
+    "at": [
+     -43.5,
+     306.4,
+     -19
+    ]
+   },
+   {
+    "a": "qa9_p1_top_collar_arm",
+    "b": "f1_u_trough_channel",
+    "d": 1.531,
+    "at": [
+     -40.9,
+     306.4,
+     -18
+    ]
+   },
+   {
+    "a": "qa9_p1_lower_socket_back",
+    "b": "qa6_cclip_W02_W02b_m2_0",
+    "d": 1.665,
+    "at": [
+     -58.3,
+     61.5,
+     -48
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_1_shaft",
+    "b": "qa7_s4_rail_foot",
+    "d": 2,
+    "at": [
+     -80,
+     60,
+     -17.8
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_1_nut",
+    "b": "qa7_s4_tower_post",
+    "d": 2.195,
+    "at": [
+     -84.2,
+     60.9,
+     -19.1
+    ]
+   },
+   {
+    "a": "qa9_p1_ear_gusset",
+    "b": "f1_u_trough_channel",
+    "d": 2.235,
+    "at": [
+     -41,
+     306.4,
+     -13.5
+    ]
+   },
+   {
+    "a": "qa9_p1_top_gusset",
+    "b": "f1_u_trough_channel",
+    "d": 2.235,
+    "at": [
+     -40.5,
+     306.4,
+     -13.5
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_bot_chord",
+    "b": "M2_cradle_plate",
+    "d": 2.452,
+    "at": [
+     -55,
+     47.2,
+     -15.5
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_top_chord",
+    "b": "chassis_rail_right",
+    "d": 2.5,
+    "at": [
+     -77.5,
+     61.8,
+     -21
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_mid_web",
+    "b": "chassis_rail_right",
+    "d": 2.5,
+    "at": [
+     -77.5,
+     56.8,
+     -15.5
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_bot_chord",
+    "b": "chassis_rail_right",
+    "d": 2.5,
+    "at": [
+     -77.5,
+     48.7,
+     -15.5
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_top_chord",
+    "b": "qa7_s4_tower_post",
+    "d": 2.508,
+    "at": [
+     -77.5,
+     61.8,
+     -21
+    ]
+   },
+   {
+    "a": "qa9_p1_bridge_top_chord",
+    "b": "qa7_s4_rail_foot",
+    "d": 2.508,
+    "at": [
+     -77.5,
+     61.8,
+     -17
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bolt_0_head",
+    "b": "M2_cradle_plate",
+    "d": 2.62,
+    "at": [
+     -55,
+     47.8,
+     -17.8
+    ]
+   },
+   {
+    "a": "qa9_p1_rail_bridge_flange",
+    "b": "qa7_s4_foot_gusset_front",
+    "d": 2.95,
+    "at": [
+     -79,
+     61.8,
+     -15.3
+    ]
+   }
+  ],
+  "belt_right": {
+   "d": 5.681,
+   "a": "qa9_p1_rail_bolt_0_head",
+   "b": "f1_belt_right",
+   "at": [
+    -55,
+    50.5,
+    -15
+   ]
+  },
+  "belt_left": {
+   "d": 50.2,
+   "a": "qa9_p1_saddle",
+   "b": "f1_belt_left",
+   "at": [
+    3.5,
+    307.5,
+    -5
+   ]
+  },
+  "W06a": {
+   "d": 0,
+   "a": "f1_u_post_1",
+   "b": "wire_W06a_s4",
+   "at": [
+    -60.5,
+    76.7,
+    -40.8
+   ]
+  },
+  "W06b": {
+   "d": 0.409,
+   "a": "f1_u_post_1",
+   "b": "wire_W06b_s2",
+   "at": [
+    -60.5,
+    76.2,
+    -40.8
+   ]
+  },
+  "W06all": [
+   "wire_W06a_s4",
+   "qa6_cclip_W06_W06a_s4_0",
+   "qa6_cclip_W06_W06a_s4_1",
+   "wire_W06b_s2",
+   "qa6_cclip_W06_W06b_s2_0"
+  ],
+  "S4_body": {
+   "d": 0.45,
+   "a": "f1_u_post_1",
+   "b": "S4_body",
+   "at": [
+    -60.5,
+    268,
+    -40.8
+   ]
+  },
+  "S4_all": {
+   "d": 0.45,
+   "a": "f1_u_post_1",
+   "b": "S4_body",
+   "at": [
+    -60.5,
+    268,
+    -40.8
+   ]
+  },
+  "W06byPart": [
+   {
+    "a": "f1_u_post_1",
+    "d": 0,
+    "w": "wire_W06a_s4",
+    "at": [
+     -60.5,
+     76.7,
+     -40.8
+    ]
+   },
+   {
+    "a": "qa9_p1_lower_socket_front",
+    "d": 4.564,
+    "w": "wire_W06b_s2",
+    "at": [
+     -58.6,
+     71,
+     -39.8
+    ]
+   },
+   {
+    "a": "qa9_p1_lower_socket_right",
+    "d": 4.566,
+    "w": "wire_W06b_s2",
+    "at": [
+     -58.9,
+     71,
+     -40.6
+    ]
+   },
+   {
+    "a": "qa9_p1_lower_link_body",
+    "d": 4.695,
+    "w": "wire_W06b_s2",
+    "at": [
+     -60.5,
+     71,
+     -38.6
+    ]
+   },
+   {
+    "a": "qa9_p1_lower_socket_left",
+    "d": 5.732,
+    "w": "wire_W06b_s2",
+    "at": [
+     -65.7,
+     71,
+     -40.6
+    ]
+   },
+   {
+    "a": "qa9_p1_lower_socket_back",
+    "d": 6.217,
+    "w": "wire_W06a_s4",
+    "at": [
+     -58.3,
+     71,
+     -46
+    ]
+   }
+  ],
+  "S4toPost": {
+   "b": "S4_body",
+   "d": 0.45,
+   "at": [
+    -60.5,
+    268,
+    -40.8
+   ]
+  },
+  "S4opp": [
+   {
+    "b": "S4_support_post",
+    "d": 27.442,
+    "box": [
+     -41.5,
+     246.07,
+     -21,
+     -37.5,
+     270.07,
+     1
+    ]
+   },
+   {
+    "b": "S4_support_bearing",
+    "d": 30.541,
+    "box": [
+     -42,
+     251.669,
+     -16.5,
+     -37,
+     264.471,
+     -3.5
+    ]
+   }
+  ],
+  "paddle": {
+   "d": 3.5,
+   "s": 568.25,
+   "a": "qa9_p1_bridge_mid_web",
+   "at": [
+    -55,
+    54.1,
+    -15.5
+   ],
+   "pad": [
+    -51.5,
+    54.1,
+    -15.5
+   ]
+  },
+  "offsets": [
+   0,
+   122,
+   244,
+   366,
+   488
+  ],
+  "laneX": 0,
+  "phase": {
+   "min": 3.5,
+   "at": 80.25,
+   "maxOverPhase": 23.103
+  },
+  "S2": {
+   "deg": 0,
+   "s2": {
+    "d": 14.521,
+    "a": "f1_u_post_1",
+    "b": "S2_bracket",
+    "at": [
+     -65.5,
+     112.9,
+     -40.8
+    ]
+   },
+   "all": {
+    "d": 14.521,
+    "a": "f1_u_post_1",
+    "b": "S2_bracket",
+    "at": [
+     -65.5,
+     112.9,
+     -40.8
+    ]
+   }
+  },
+  "arm": {
+   "deg": 0,
+   "s2": {
+    "d": 14.521,
+    "a": "f1_u_post_1",
+    "b": "S2_bracket",
+    "at": [
+     -65.5,
+     112.9,
+     -40.8
+    ]
+   },
+   "all": {
+    "d": 14.521,
+    "a": "f1_u_post_1",
+    "b": "S2_bracket",
+    "at": [
+     -65.5,
+     112.9,
+     -40.8
+    ]
+   }
+  },
+  "S2at0": {
+   "d": 14.521,
+   "a": "f1_u_post_1",
+   "b": "S2_bracket",
+   "at": [
+    -65.5,
+    112.9,
+    -40.8
+   ]
+  }
+ }
+}

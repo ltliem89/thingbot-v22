@@ -16,7 +16,7 @@ Mẫu kiểm tra là QA9 F1-610 B. Đối chứng với [BOM P17-F](https://gith
 | M3 | 1 TT 1:90, 2 đai kín GT2 610×6 và 4 puly 36T đúng lỗ trục và gờ chặn | 4 gá thang 24×12×3, khoét 2 lỗ Ø3,4 mỗi gá. Kiểm đường vít hai mặt, song song trục và chỗ chỉnh căng | Không lấy đai 512 hoặc bộ gá tâm 220 sang bản này |
 | P1–P4 | Ống nhôm Ø10×1 danh nghĩa, vít M3 ở chân, M2 ở tai | Mỗi pát 2 lỗ chân Ø3,4 và 2 lỗ tai Ø2,4. P2 có chốt chống xoay. Kiểm mặt tỳ xuống khung và đường tháo từ dưới | Chưa chốt chiều dài vít trước khi cộng chiều dày, long đen và đai ốc thực. P1 vướng cánh, P4 cần kiểm đường lực |
 | S1/S4/S5 | 3 MG996R vị trí 180° | Gá tháo được, chống xoay, không để servo treo trên tay đòn | Đo tâm lỗ, tâm trục, quét horn và dây. Khóa cơ M4 độc lập nguồn |
-| S2/S3 | 2 MG90S dự kiến, SG90 là phương án dự phòng | Mẫu gá rời và thử kẹp cờ, cửa định lượng | Chờ xác nhận loại hợp lệ. Không coi cán cờ và cột đỡ là cùng chi tiết |
+| S2/S3 | 2 SG90 180° (luật RE02 không cho MG90S) | Mẫu gá rời và thử kẹp cờ, cửa định lượng | Đo thân, tai gá SG90 thật trước khi khóa gá. Không coi cán cờ và cột đỡ là cùng chi tiết |
 | M4 | TT thứ 4, gối đỡ tang, khóa chống trả tải | Thử xà trên giá có chặn, tách tải khỏi trục TT | Cần bán kính tang đầy, hiệu suất, mô-men liên tục và dòng đo |
 | Khung | Cân riêng pin, bo, dây, bu lông và đai ốc | Sàn 7 lỗ thoi thử giảm khoảng 4,9 g theo PETG đặc, giữ nguyên vùng gối và chân trụ | Thử võng và rung, cân sau cắt lớp trước khi tăng số lỗ |
 

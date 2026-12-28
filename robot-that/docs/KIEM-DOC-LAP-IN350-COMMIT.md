@@ -1,5 +1,8 @@
 # Kiểm độc lập Vai 5 — in 350, coupon C0–C8, BOM, commit robot-that
 
+> **Đính chính theo luật, 28/12/2026.** Nội dung bên dưới giữ nguyên để làm hồ sơ.
+> S2/S3 dùng SG90, không dùng MG90S (RE02). Cột cờ phải dài 120–150 mm, không phải 300 mm (B.2.3.3). "Đất 430" là chiều dài đoạn xà, không phải độ cao, nên không có chuyện thiếu 176 mm (B.2.2.4).
+
 Ngày kiểm: 28/12/2026. Trạng thái: PARTIAL/DRAFT, SIM_UNCALIBRATED.
 Phạm vi Vai 5: kiểm độc lập + lập kế hoạch coupon/mặt in + đề xuất cập nhật BOM/BENCH + chuẩn bị nội dung commit.
 Không push, không mua, không in. Không ghi đè `bom/BOM-MUA-VN.md` và `coupon/BENCH-COUPON.md` (vai khác có thể đang sửa) — mọi cập nhật ở mục 6–7 là **đề xuất chờ Mỹ/Liêm chốt rồi mới áp vào file gốc**.

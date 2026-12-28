@@ -1,0 +1,8 @@
+import { load, ROOT } from './chung'; import * as THREE from 'three';
+const Q = await import(`${ROOT.share9}/src/domain/qa6Electrical.ts`); const { f1 } = await load('share9');
+const W = Q.buildQa6WireRoutes('B').find((x: any) => x.id === 'W06'); const T = await import(`${ROOT.share9}/src/domain/f1FullKinematics.ts`);
+for (const s of [40, 60, 80, 90, 100, 120]) { const p = T.evalUTrackForVariant(s, '610'); console.log('máng s', s, [p.x, p.y, p.z].map((v: number) => v.toFixed(1)).join()); }
+for (const id of ['W06a_s4', 'W06b_s2']) { const b = W.branches.find((x: any) => x.id === id), V = b.points.map((p: any) => new THREE.Vector3(...p)); const c = new THREE.CatmullRomCurve3(V); let m = [1e9, 0, 0, 0]; for (let i = 0; i <= 2000; i++) { const q = c.getPoint(i / 2000); const d = Math.hypot(Math.max(Math.abs(q.x + 63) - 2.5, 0), Math.max(Math.abs(q.z + 43.3) - 2.5, 0)); if (d < m[0]) m = [d, q.x, q.y, q.z]; } console.log(id, 'bán kính', b.radiusMm, 'tâm dây tới mặt cột', m.map(v => +v.toFixed(2)), 'dài', c.getLength().toFixed(1)); }
+const b = W.branches.find((x: any) => x.id === 'W06b_s2'), V = b.points.map((p: any) => new THREE.Vector3(...p)), tail = new THREE.CatmullRomCurve3(V.slice(2)).getLength(); let mx = [0, 0], over = -1;
+for (let d = 0; d <= 90; d++) { f1.setQa7FlagArmDeg(d); f1.robotGroup.updateMatrixWorld(true); const p = f1.mountGroups.S2.getWorldPosition(new THREE.Vector3()), L = p.distanceTo(V[2]); if (d % 30 === 0) console.log('S4', d, 'S2', p.toArray().map(v => v.toFixed(1)).join(), 'thẳng từ kẹp cuối', L.toFixed(1)); if (L > mx[0]) mx = [L, d]; if (over < 0 && L > tail) over = d; }
+console.log('đoạn dây sau kẹp cuối', tail.toFixed(1), 'cần tối thiểu', mx, 'thiếu từ góc', over);

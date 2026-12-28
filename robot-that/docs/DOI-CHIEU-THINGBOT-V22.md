@@ -1,5 +1,8 @@
 # Đối chiếu thingbot-v22 (read-only)
 
+> **Đính chính theo luật, 28/12/2026.** Nội dung bên dưới giữ nguyên để làm hồ sơ.
+> S2/S3 dùng SG90, không dùng MG90S (RE02).
+
 Repo tham khảo https://github.com/ltliem89/thingbot-v22.git HEAD 40c95e40832281c4dc9ed5f0ef00abb9cb91e5fe (27/12/2026). Chỉ tham khảo, không sửa/push repo đó. Đây là workbench React/Vite/Three.js mô phỏng/audit primitive + model.json partial-16, không có CAD STEP/STL chế tạo.
 
 ## Học

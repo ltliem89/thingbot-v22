@@ -1,5 +1,8 @@
 # Thẩm định chốt nối + kế hoạch in 350 mm — 28/12/2026
 
+> **Đính chính theo luật, 28/12/2026.** Nội dung bên dưới giữ nguyên để làm hồ sơ.
+> S2/S3 dùng SG90, không dùng MG90S (RE02). Cột cờ phải dài 120–150 mm, không phải 300 mm (B.2.3.3). "Đất 430" là chiều dài đoạn xà, không phải độ cao, nên không có chuyện thiếu 176 mm (B.2.2.4). Số mass, lòng gá, chiều dài dây và mô-men tính theo linh kiện cũ phải đo và tính lại.
+
 Trạng thái: PARTIAL/DRAFT, SIM_UNCALIBRATED. Chưa in toàn xe, chưa push, chờ Liêm duyệt.
 Bàn in tối đa 350 mm, vùng bố trí 330×330 mm chừa brim/khe.
 

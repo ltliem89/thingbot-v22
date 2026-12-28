@@ -39,9 +39,9 @@ Chuẩn khớp/lắp ráp: `docs/CHUAN-KHOP-KET-NOI-LAP-RAP.md`; STL/STEP coupon
 - Tổng coupon ước: **195–308 g nhựa, 12,5–21 h** ở lớp 0,20 mm PETG thường
   (chưa in hỏng). Dải 8–14 h chỉ khả thi máy nhanh/lớp 0,28/gộp mặt — không cam kết lịch.
 - **Tiên quyết theo cụm:** đo kit thật G0 (ThingBot, PS2, TT, servo, caster, bóng,
-  cân từng món) trước C1; định nghĩa Đất 430/xà từ BTC/sân trước khi khóa cột ở C6
-  (C6 chỉ chứng minh tời/pawl ở hành trình ~254 mm, không chứng minh đạt Đất 430);
-  MG90S chờ BTC nên C3 thử cả MG90S lẫn SG90 dự phòng.
+  cân từng món) trước C1; đo xà thật (650 tâm hay mặt trên) trước khi khóa cột ở C6
+  (C6 chỉ chứng minh tời/pawl ở hành trình ~254 mm, chưa chứng minh treo được trên xà);
+  C3 thử SG90 cho S2/S3, vì luật RE02 không cho MG90S.
 
 ## 1. Bảng tổng C0–C8
 
@@ -125,21 +125,19 @@ Chuẩn khớp/lắp ráp: `docs/CHUAN-KHOP-KET-NOI-LAP-RAP.md`; STL/STEP coupon
 - **Số đo ghi:** Ø trục/dẹt/nhô TT thật, mô-men siết vít trí, play trước/sau tải,
   rpm TT không tải + dòng (bench TT), ảnh mặt dẹt sau siết, hướng in thắng.
 
-### C3 — Servo: gá hai má MG996R 180° / MG90S / SG90 dự phòng, horn sweep
+### C3 — Servo: gá hai má MG996R 180° / SG90 180°, horn sweep
 - **Chi tiết in:** gá hai má MG996R (má dày 2,5–3,0, lòng 20,4 cho thân rộng 19,9,
-  thanh chặn tai 2×M3 cách nhau ≥40), gá hai má MG90S (lòng 12,7 cho thân rộng 12,2)
-  + shim chêm lòng cho SG90, dưỡng quét horn + link, cữ index mẫu.
+  thanh chặn tai 2×M3 cách nhau ≥40), gá hai má SG90 (lòng = thân đo thật + 0,4–0,6), dưỡng quét horn + link, cữ index mẫu.
 - **Hướng in:** PETG (gá chịu lực) / PLA+ (dưỡng); má gá in nằm phẳng mặt má xuống bàn
   để lỗ M3 tròn; không in gá đứng trên cạnh mỏng. Infill 40–60%.
-- **Quy trình:** lắp MG996R thật (54,1×19,9×43,9, ~60 g), MG90S thật
-  (thân 22,5, tai gá 32,5, rộng 12, đáy–horn 35,5, ~14 g) và SG90 thật vào cùng gá;
-  quét horn toàn hành trình lệnh (MG996R ≤170°, MG90S ≤80° thiết kế, ~90° tối đa cơ khí)
+- **Quy trình:** lắp MG996R thật (54,1×19,9×43,9, ~60 g), SG90 thật
+  (đo thân, tai gá, bề rộng, chiều cao tới horn và cân trước) vào gá riêng;
+  quét horn toàn hành trình lệnh (MG996R ≤170°, SG90 ≤80° thiết kế)
   kiểm vùng trống horn/link +5 mm, dây ra đối diện horn đoạn thẳng ≥15 mm;
   giới hạn góc mềm cách cữ cứng 5–10°; tháo servo một phía sau khi tháo thanh chặn.
-- **PASS:** cả MG90S lẫn SG90 lắp được cùng gá (shim ghi rõ) — phòng BTC không duyệt
-  MG90S; tai gá không nứt khi siết; horn không quét trúng khay/dây/FIFO;
+- **PASS:** SG90 lắp chắc trong gá, không cần keo; tai gá không nứt khi siết; horn không quét trúng khay/dây/FIFO;
   lặp góc về cữ ≤0,5° đo 10 lần (S1/S3); dây thật đo chiều dài từng servo ghi phiếu
-  (MG90S dây 25 cm đã biết; dây MG996R/TT BLOCKED chưa đo — đo ở C3/G0).
+  (dây SG90/MG996R/TT BLOCKED chưa đo — đo ở C3/G0).
 - **FAIL:** SG90 không vừa, horn chạm, gá nứt, dây ngắn hơn routed yêu cầu
   (S4 cần routed ~270 mm gồm dự trữ) → sửa gá/vị trí khay mạch, không nối dài dây
   khi BTC chưa xác nhận.
@@ -219,9 +217,9 @@ Chuẩn khớp/lắp ráp: `docs/CHUAN-KHOP-KET-NOI-LAP-RAP.md`; STL/STEP coupon
   lực cản nâng (lực kéo − trọng lượng) ≤1,5 N; đồng trục puly–tang–ratchet ≤0,3;
   tang r13 chốt (dự trữ mô-men ~1,57× trên giấy) trừ khi bench chứng minh khác.
 - **FAIL/STOP:** tụt >2 mm, pawl bật/trượt răng, cáp chồng lớp đổi bán kính,
-  gá nứt → STOP leo, sửa trước khi khóa cột. **Đất 430 vẫn BLOCKED:** PASS C6 ở
-  254 mm không chứng minh đạt Đất 430 (nếu Đất là cao độ điểm thấp nhất, còn thiếu
-  ~176 mm hành trình) — không khóa chiều dài cột/tang cuối trước xác nhận BTC/sân.
+  gá nứt → STOP leo, sửa trước khi khóa cột. PASS C6 ở 254 mm chưa
+  chứng minh treo được trên xà cao 650: còn phải kiểm móc tới xà, robot rời sàn và giữ 5 s
+  (B.4.3). Không khóa chiều dài cột/tang cuối trước khi đo xà thật.
 - **Số đo ghi:** tải treo cân thật, tụt từng lần cắt điện (mm), thời gian nâng,
   rpm/dòng M4 có tải, lực neo tối đa, ảnh ăn răng pawl, video cắt điện giữ tải.
 
@@ -250,17 +248,16 @@ Chuẩn khớp/lắp ráp: `docs/CHUAN-KHOP-KET-NOI-LAP-RAP.md`; STL/STEP coupon
 - **Chi tiết in:** cổng FIFO→máng, ngón xả A/B rộng 40 tâm cách 51, pocket hở 45,
   máng lòng 45, cữ index cứng R1/R2/R3 (3 vít cữ M4 chỉnh được + đai ốc khóa,
   đầu vít đệm TPU 1), phanh máng 0,035–0,055 N·m, lưỡi mềm TPU giảm tốc,
-  gá S1 MG996R + S3 MG90S/SG90 hai má. Bố trí 300×220.
+  gá S1 MG996R + S3 SG90 hai má. Bố trí 300×220.
 - **Hướng in:** PLA+ máng/pocket nằm phẳng mặt bóng lên; PETG gá servo/cữ nằm phẳng;
   ngón đầu TPU in phẳng; không support trong lòng máng/pocket.
 - **Quy trình:** chạy state machine thật: S1 tới cữ → chờ 150–250 ms → A mở/B đóng
   nạp 1 → A đóng → dwell → B mở xả → B đóng; servo lái máng tỳ cữ cùng một chiều quay;
   xả 100 bóng đếm đúng-1/0/2/sai màu, mỗi đích R1/R2/R3 30 lượt;
-  đo lặp góc cữ 10 lần/index; đo tốc độ bóng ra máng; thử SG90 thay S3 lặp lại 30 lượt.
+  đo lặp góc cữ 10 lần/index; đo tốc độ bóng ra máng; dùng SG90 cho S3.
 - **PASS:** xả đúng-1 **≥98/100**, mỗi đích ≥29/30, **0 lần xả 0/2/sai màu**;
   lặp góc cữ max–min ≤0,5° mỗi index; rơ cam–ngón ≤0,2 tại đầu ngón;
-  bóng ra không văng khỏi máng (lưỡi mềm/phanh đạt); SG90 dự phòng vẫn xả đúng-1
-  ≥29/30 nếu phải thay MG90S.
+  bóng ra không văng khỏi máng (lưỡi mềm/phanh đạt).
 - **FAIL:** xả 0/2, sai màu, lặp góc >0,5° → quay lại C5/C3 sửa cổng/cữ/gá,
   không in toàn xe. Ngưỡng ≥95/100 chỉ là sàn thi thử G4, không phải PASS coupon C8.
 - **Số đo ghi:** bảng đếm 100 lượt theo đích, góc cữ 10 lần/index, dwell/state timing,
@@ -277,7 +274,7 @@ Chỉ chạy khi coupon cụm tương ứng PASS. Mọi bench ghi raw như mục
 | M3/thu bóng | Băng 30 lượt mọi lượt ≥0,20, trung vị ≥0,22 m/s (v = 0,00288×rpm, cần ≥69,4/76,4 rpm tải); thu 100 bóng ≥95, mục tiêu ≥98, 0 kẹt phải can thiệp; tiếp cận cụm bóng 25–30 mm/s | Đai 512/C220, tăng tốc 48:20, jack 16:32 mặt roller 1,309× |
 | FIFO/xả | 30 lượt 8 bóng đúng thứ tự; xả 100 ≥98 đúng một, mỗi đích 30 ≥29, 0 xả 0/2/sai màu | Một màu một lượt FIFO |
 | Cờ | 30 lượt ≥27, mục tiêu ≥29; kẹp cách đầu cột 55–60, float ±8–10, hạ cắm sâu 35–40 trong lỗ sâu 45 mới nhả; đứng sau rút tay, lệch ≤±15 mm; sai số định vị ±10 vẫn cắm được | Không nhả ở vị trí nâng; đo cột/lỗ sân thật |
-| Leo Đất | 30 chu trình không rơi, tụt ≤2 mm, giữ 60 s, mất điện giữ tải, leo giữ ≥5 s khi thi thử; Nước/traverse khóa firmware + viewer + chốt cơ khí | Đất 430 BLOCKED tới khi BTC/sân định nghĩa |
+| Leo Đất | 30 chu trình không rơi, tụt ≤2 mm, giữ 60 s, mất điện giữ tải, leo giữ ≥5 s khi thi thử; Nước/traverse khóa firmware + viewer + chốt cơ khí | Chờ đo xà thật và thử treo rời sàn |
 | Điện ThingBot trực tiếp | Tuần tự 2,0–3,5 A, đỉnh kiểm soát 4–6 A, cấm kẹt đồng loạt >8 A; 3 trận 2,5 phút 0 reset/rớt PS2; mất gói >150 ms dừng latch; ARM neutral ≥300 ms + Start; không tự chạy lại; pin cặp chênh <0,02 V, dừng pack <6,4–6,6 V có tải; ramp TT 200–300 ms, interlock pha | Không UBEC/driver; giới hạn dòng rail ThingBot chưa công bố — bench mới chốt |
 | Mass/CG/bao | Mass cân thật ≤2.375 g; CG cao ~120 mm; bao gập 290×454×289 đo thước ở pose gập gồm dây/horn/kẹp pin, không tính cờ; mở một chiều ≤500, chiều còn lại ≤300, cao mở ≤850 | Mass tích hợp dự báo 2.449–2.490 g FAIL — cần giảm thêm 74–115 g không cắt gối/tensioner/cữ/pawl/pad/collar, hoặc Liêm duyệt trần mới |
 | Thi thử G4 | 20 trận/chu trình ≥18 không DNF; thu/xả ≥95/100; cờ ≥9/10; cắt thu 2:10, về xà 2:30 | Chỉ sau G3 nguyên mẫu đạt mass/CG/caster/bao |

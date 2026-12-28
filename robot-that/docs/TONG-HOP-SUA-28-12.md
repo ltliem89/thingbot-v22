@@ -1,5 +1,8 @@
 # Tổng hợp sửa robot thật 28/12/2026
 
+> **Đính chính theo luật, 28/12/2026.** Nội dung bên dưới giữ nguyên để làm hồ sơ.
+> S2/S3 dùng SG90, không dùng MG90S (RE02). "Đất 430" là chiều dài đoạn xà, không phải độ cao, nên không có chuyện thiếu 176 mm (B.2.2.4).
+
 Trạng thái: PARTIAL/DRAFT, SIM_UNCALIBRATED. Liêm duyệt thực hiện quy trình 06:49 28/12/2026: Drive trước, push GitHub robot-that/ sau. Chưa mua/in thật.
 
 ## Đã sửa đặc tả/model

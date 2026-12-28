@@ -1,5 +1,8 @@
 # Phương án cải tiến ThingBot HG-1 hiệu quả cao, chế tạo thật
 
+> **Đính chính theo luật, 28/12/2026.** Nội dung bên dưới giữ nguyên để làm hồ sơ.
+> S2/S3 dùng SG90, không dùng MG90S (RE02).
+
 ## Kết luận
 Chưa chế tạo nguyên trạng. Kiến trúc đúng hướng (2 bánh Ø65 vi sai + 2 caster, FIFO một làn, escapement A/B, cờ kẹp lò xo, tời khóa pawl, leo Đất) nhưng 4 cổng vật lí 0/4 PASS. Ưu tiên sửa P0 dưới đây, coupon từng cụm, bench thật, rồi mới nguyên mẫu.
 

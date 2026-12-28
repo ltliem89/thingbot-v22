@@ -4,25 +4,28 @@ Trạng thái: PARTIAL/DRAFT, SIM_UNCALIBRATED. Chỉ sửa thiết kế trên g
 `THAM-DINH-CHOT-NOI-VA-IN-350.md` mục P0-4/P0-5/P0-7. Chưa sửa CAD, chưa
 coupon/bench/cân thật, chưa hợp lệ thi. Không push, không mua, không in.
 
-## 0. BLOCKED — định nghĩa Đất 430 (ghi rõ, không tự đoán)
+## 0. "Đất 430" là chiều dài đoạn xà, không phải độ cao (sửa 28/12/2026)
 
-- Hành trình nâng hiện tại tối đa **~254 mm**. Nếu "Đất 430" là cao độ
-  **điểm thấp nhất của robot** phải đạt, thiếu **176 mm** — không sửa bằng
-  chỉnh nhỏ: phải tăng hành trình ≥176 mm + dự trữ, kéo theo cột dài hơn,
-  cáp/tang quấn nhiều vòng hơn, thời gian leo dài hơn, mass tăng, bao gập
-  290×454×289 và giới hạn xuất phát/mở rộng phải kiểm lại toàn bộ.
-- **Chưa khóa**: chiều dài cắt cột nhôm 15×15/12×12, hành trình cuối, chiều
-  dài cáp, số vòng quấn tang. Coupon C6 (tời/pawl/pad) được làm ở hành trình
-  254 mm để kiểm cơ cấu, nhưng kết quả đó **không** chứng minh đạt Đất 430.
-- Câu hỏi bắt buộc cho BTC/đo sân trước khi khóa cột: 430 đo tới đâu — tâm
-  xà, mặt trên xà, điểm móc, CG hay điểm thấp nhất của robot? Xà 650 là tâm
-  hay mặt trên? Giữ ≥5 s tính từ mốc nào? Chưa có trả lời thì mục leo ghi
-  **BLOCKED**, không ghi PASS.
+- Luật B.2.2.4: Khu vực Đất là **đoạn thanh xà** tính từ đầu xà phía rào sân
+  tới vạch phân cách, **dài khoảng 430 mm**. Xà nằm ngang, cao 650 mm.
+- Vì vậy không có yêu cầu nâng điểm thấp nhất của robot lên 430 mm. Kết luận
+  cũ "thiếu 176 mm hành trình" bị bỏ.
+- Điều kiện tính điểm (B.4.3): móc của robot bám trong đoạn Đất, xà đỡ toàn
+  bộ trọng lượng, robot không chạm sàn. Phải giữ được 5 giây sau khi dừng.
+- **Vẫn chưa khóa** chiều dài cột, cáp và số vòng tang: phải đo xà thật (650
+  là tâm hay mặt trên), rồi tính lại tầm móc và khoảng hở sàn. Hành trình
+  254 mm chưa được chứng minh là đủ hay thiếu theo cách hiểu đúng này.
+- Coupon C6 ở 254 mm chỉ kiểm tời, pawl và pad.
 
 ## 1. Cờ — kẹp cách đầu cột, float, hạ cắm tới cữ sâu mới nhả
 
 Lỗi cũ: kẹp tại đầu mút cột, đáy cột y=100 không tới lỗ sàn, firmware nhả
 ở 65°, detent không chạm.
+
+> **PHẢI TÍNH LẠI (28/12/2026):** luật B.2.3.3 chỉ cho cột cờ 120–150 mm.
+> Mọi số trong mục 1 dưới đây tính cho cột 300 mm nên không dùng để chế tạo.
+> Lỗ cờ nằm trên đỉnh núi cao 160 mm, sâu 45 mm, nên đáy lỗ cách sàn
+> khoảng 115 mm. Vị trí kẹp, tay cờ và góc hạ phải làm lại theo cột ngắn.
 
 ### 1.1 Kẹp cách đầu cột 55–60 mm
 
@@ -151,8 +154,7 @@ trước khi lắp motor.
 
   Rpm có tải của TT 1:90 chưa bench; mốc cắt thu 2:10/về xà 2:30 chỉ khả thi
   nếu leo thật ≤~20 s gồm móc/căn chỉnh. Đo ở coupon C6: thời gian, dòng M4,
-  sụt áp. Nếu Đất 430 là thật, thời gian leo nhân ~1,7× — chiến thuật phải
-  tính lại, đây là hệ quả nữa của BLOCKED mục 0.
+  sụt áp. Thời gian thật còn phụ thuộc hành trình tính lại ở mục 0.
 
 ## 3. Ratchet 24T thẳng hàng pawl — tụt ≤2 mm
 
@@ -187,7 +189,7 @@ Lỗi cũ: chốt cột ăn 2 mm một thành, khe trượt 0,7 mm/bên cản n�
   ≥75 mm) để giảm lực ép pad do mô-men lệch CG.
 - **Collar** chặn hành trình hai đầu: collar trên cột trong chặn không rút
   quá overlap 100, collar/cữ dưới chặn không tụt qua điểm thấp nhất; collar
-  kẹp bằng vít, không dán, chỉnh được khi định nghĩa Đất 430 được giải.
+  kẹp bằng vít, không dán, chỉnh được sau khi đo xà thật.
 - Thẳng hàng: đường cáp/móc phải qua gần CG, lệch tâm hiệu dụng mục tiêu
   **≤15–30 mm**. Độ nhạy: mô-men lệch W×e với e=100 mm là 2,39 N·m, lực cặp
   pad trên nhịp 80 mm ~30 N, ma sát hai mặt μ=0,2 ⇒ cản ~12 N — vượt xa
@@ -230,5 +232,5 @@ mở in toàn xe, dù cơ cấu cờ/leo đúng.
   gian leo và dòng M4 ghi phiếu; overlap ≥100 và khe pad 0,15 đo căn lá.
 - Mọi số mô-men/dự trữ ở trên là trên giấy (SIM_UNCALIBRATED): mô-men khả
   dụng M4 0,75 và S4 12 kgf·cm, rpm có tải, μ pad, mass cột cờ đều chờ bench.
-- Đất 430 BLOCKED (mục 0) chặn khóa cột/hành trình cuối; Nước vẫn khóa,
+- Chưa đo xà thật (mục 0) nên chưa khóa cột/hành trình cuối; Nước vẫn khóa,
   chỉ leo Đất.

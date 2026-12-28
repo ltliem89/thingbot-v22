@@ -1,5 +1,8 @@
 # Sửa thu–xả bóng + FIFO — Vai 2, 28/12/2026
 
+> **Đính chính theo luật, 28/12/2026.** Nội dung bên dưới giữ nguyên để làm hồ sơ.
+> S2/S3 dùng SG90, không dùng MG90S (RE02). Số mass, lòng gá, chiều dài dây và mô-men tính theo linh kiện cũ phải đo và tính lại.
+
 Trạng thái: **PARTIAL/DRAFT, SIM_UNCALIBRATED**. Đây là đặc tả sửa CAD từ thẩm định
 `THAM-DINH-CHOT-NOI-VA-IN-350.md` đối chiếu model P17-F (420 chi tiết, mass ước
 2.434,43 g). Chưa áp vào `model_p17f.json`/CAD, chưa coupon/bench/cân thật,

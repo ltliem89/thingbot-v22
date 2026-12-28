@@ -40,13 +40,13 @@ mua/nhận hàng: `bom/BOM-MUA-VN.md`; cổng G0–G4: `docs/KE-HOACH-CONG.md`.
 
 ### G0 — Đo kit / sân (tiên quyết trước C1)
 - [ ] Ảnh + cân từng món nhận hàng: ThingBot, PS2+receiver, 18650 từng cell,
-      TT 1:90 ×4+2, MG996R 180° ×3+1, MG90S ×2+2, SG90 ×2, bánh Ø65, caster.
+      TT 1:90 ×4+2, MG996R 180° ×3+1, SG90 180° ×2+2, bánh Ø65, caster.
 - [ ] Đo kích thước thật: thân/trục/dẹt/nhô TT; thân/tai/dây từng servo
-      (MG90S dây 25 cm; dây MG996R/TT đo thật); pitch lỗ đế/H/trail/r quét caster;
-      hốc/mặt bích bánh Ø65; Ø từng bóng min/max; cột cờ/cờ cân + kích thước.
+      (dây SG90/MG996R/TT đo thật); pitch lỗ đế/H/trail/r quét caster;
+      hốc/mặt bích bánh Ø65; Ø từng bóng min/max; cột cờ (120–150 mm)/cờ cân + kích thước.
 - [ ] Bench TT từng con: rpm không tải/có tải, dòng, mô-men; ghép cặp M1/M2 lệch <3%.
 - [ ] Đo sân/BTC: núi/rãnh, lỗ cờ Ø/sâu (danh định Ø45 sâu 45), xà 650 tâm hay mặt trên,
-      **định nghĩa Đất 430**, MG90S hợp lệ, giới hạn dòng rail ThingBot,
+      chiều dài đoạn Đất (danh định 430), giới hạn dòng rail ThingBot,
       thảm lún ~2 mm. Chưa có trả lời thì ghi BLOCKED + ngày gửi câu hỏi.
 - [ ] Phiếu G0 verdict: đủ số để khóa CAD cụm nào / còn thiếu số nào.
 
@@ -57,7 +57,7 @@ mua/nhận hàng: `bom/BOM-MUA-VN.md`; cổng G0–G4: `docs/KE-HOACH-CONG.md`.
       video quay 360°, võng bracket dưới ~3,5 N.
 - [ ] C2: play đầu trục trước/sau tải 25 N ×20, ảnh mặt dẹt sau siết vít trí,
       rpm/dòng TT, hướng in hub thắng, pocket 625 rão hay không.
-- [ ] C3: ảnh lắp MG996R/MG90S/SG90 cùng gá, shim SG90, quét horn trống +5 mm,
+- [ ] C3: ảnh lắp MG996R/SG90 trong gá, quét horn trống +5 mm,
       lặp cữ 10 lần, chiều dài dây từng servo.
 - [ ] C4: tâm đai sau căng + tần số gảy từng đai, khe stripper 32±0,4 ba điểm,
       võng roller dưới 20 N, video bóng Ø40/Ø41 qua stripper 30 lượt, trôi tâm tensioner.
@@ -65,7 +65,7 @@ mua/nhận hàng: `bom/BOM-MUA-VN.md`; cổng G0–G4: `docs/KE-HOACH-CONG.md`.
       khe nắp 4–5 ba điểm, số kẹt/30 lượt.
 - [ ] C6: tải treo cân thật, tụt từng lần cắt điện, giữ 60 s, neo cáp ≥40 N,
       thời gian nâng/rpm/dòng M4, ảnh pawl ăn răng ≥2,5, video cắt điện giữ tải.
-      Ghi rõ: PASS C6 ở 254 mm ≠ đạt Đất 430.
+      Ghi rõ: PASS C6 ở 254 mm ≠ treo được trên xà.
 - [ ] C7: lực ngàm lần 1/25/50, gờ nối FIFO 3 điểm, lực trượt cột, overlap ≥100,
       ảnh mép mica/PET sau kẹp.
 - [ ] C8: bảng đếm xả 100 lượt theo đích R1/R2/R3 (đúng-1/0/2/sai màu),
@@ -130,8 +130,8 @@ Verdict: PASS / FAIL / BLOCKED   Sửa CAD: ____________  Retest lần: ____
 
 | Mục BLOCKED | Evidence mở lại tối thiểu |
 |---|---|
-| Định nghĩa Đất 430 / xà | Văn bản BTC hoặc đo sân có ảnh thước; hành trình leo tính lại |
-| MG90S hợp lệ thi | Văn bản BTC; nếu không duyệt: evidence SG90 lắp gá + C8 xả ≥29/30 |
+| Cao độ xà 650 (tâm hay mặt trên) | Đo sân có ảnh thước hoặc văn bản BTC; hành trình leo tính lại |
+| SG90 cho S2/S3 | Evidence SG90 lắp gá + C8 xả ≥29/30 |
 | Giới hạn dòng rail ThingBot | Tài liệu hãng/BTC + log bench điện đỉnh 4–6 A không reset |
 | Trail/pitch/H caster | Phiếu C1 đo caster thật + cân 4 điểm trên EVA |
 | Dây MG996R/TT | Đo chiều dài từng con ở G0/C3, routed ≤ dây thật gồm dự trữ |

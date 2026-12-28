@@ -1,0 +1,7 @@
+import * as fs from 'node:fs'; import { part, meshes, dist, type Part, type Tri } from '../viec1/hinhhoc'; import * as THREE from 'C:/3D/node_modules/three'; const H = import.meta.dir + '/stl/';
+type M = (x: number, y: number, z: number) => number[];
+export function stl(f: string, T: M, name = f): Part { const b = fs.readFileSync(H + f); const tris: Tri[] = [], B = new Float64Array([1e9, 1e9, 1e9, -1e9, -1e9, -1e9]); let P: number[][] = [];
+  const add = () => { const v = new Float64Array(9), q = new Float64Array([1e9, 1e9, 1e9, -1e9, -1e9, -1e9]); P.forEach((w, k) => { const c = T(w[1], w[2], w[0]); c.forEach((x, a) => { v[k * 3 + a] = x; q[a] = Math.min(q[a], x); q[a + 3] = Math.max(q[a + 3], x); B[a] = Math.min(B[a], x); B[a + 3] = Math.max(B[a + 3], x); }); });
+    const a = [3, 4, 5].map(i => v[i] - v[i - 3]), c = [6, 7, 8].map(i => v[i] - v[i - 6]); if (Math.hypot(a[1] * c[2] - a[2] * c[1], a[2] * c[0] - a[0] * c[2], a[0] * c[1] - a[1] * c[0]) > 1e-9) tris.push({ v, b: q }); P = []; };
+  const n = b.readUInt32LE(80); if (84 + n * 50 !== b.length) { for (const m of b.toString().matchAll(/vertex\s+(\S+)\s+(\S+)\s+(\S+)/g)) { P.push([+m[1], +m[2], +m[3]]); if (P.length === 3) add(); } } else for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) { const o = 84 + i * 50 + 12 + k * 12; P.push([b.readFloatLE(o), b.readFloatLE(o + 4), b.readFloatLE(o + 8)]); } add(); }
+  if (!tris.length) throw Error('rỗng ' + f); return { name, tris, b: B }; }

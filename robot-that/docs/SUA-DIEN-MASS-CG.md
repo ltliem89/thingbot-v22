@@ -1,5 +1,8 @@
 # Sửa điện / mass / CG — Vai 4 (28/12/2026)
 
+> **Đính chính theo luật, 28/12/2026.** Nội dung bên dưới giữ nguyên để làm hồ sơ.
+> S2/S3 dùng SG90, không dùng MG90S (RE02). Cột cờ phải dài 120–150 mm, không phải 300 mm (B.2.3.3). "Đất 430" là chiều dài đoạn xà, không phải độ cao, nên không có chuyện thiếu 176 mm (B.2.2.4). Số mass, lòng gá, chiều dài dây và mô-men tính theo linh kiện cũ phải đo và tính lại.
+
 Trạng thái: PARTIAL/DRAFT, SIM_UNCALIBRATED. Không push, không mua, không in theo file này.
 Căn cứ: `THAM-DINH-CHOT-NOI-VA-IN-350.md` mục P0-6 (điện) + P0 mass/CG/caster,
 `PHUONG-AN-CAI-TIEN-THUC-TE.md`, P17-F: mass ước 2.434,43 g (FAIL trần nội bộ

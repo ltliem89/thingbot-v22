@@ -3,7 +3,7 @@
 Trạng thái 28/12/2026: PARTIAL/DRAFT, SIM_UNCALIBRATED. **Chưa đặt mua, chưa in.**
 File này để Liêm duyệt danh mục + hỏi shop xác nhận mã/thông số trước khi mua.
 Cấu hình chốt: M1–M4 TT vàng 1:90 trục đơn kim loại; S1/S4/S5 MG996R 180° nhông
-kim loại; S2/S3 MG90S (**chờ BTC xác nhận hợp lệ**, SG90 mua sẵn dự phòng);
+kim loại; S2/S3 SG90 180° (luật RE02 chỉ cho SG90 hoặc MG996R; **không mua MG90S**);
 2 bánh vàng Ø65 + 2 caster mini trước; ThingBot đấu trực tiếp, không UBEC/driver;
 chỉ leo Đất, khóa Nước. Coupon/bench: `coupon/BENCH-COUPON.md`.
 
@@ -12,11 +12,10 @@ chỉ leo Đất, khóa Nước. Coupon/bench: `coupon/BENCH-COUPON.md`.
 1. **Lấy danh mục kit ThingBot trước:** kit 2.999.000 đ có thể đã gồm PS2/pin/TT/servo.
    Đối chiếu từng món trong kit với bảng dưới, chỉ mua phần thiếu/trùng cần dự phòng,
    tránh mua trùng. Chưa có danh mục kit thì chưa chốt giỏ.
-2. **Không đặt trước khi xác nhận:** MG90S số lượng (chờ BTC; chỉ mua 2 lắp thử +
-   2 dự phòng như bảng, không mua thêm), kit toàn bộ (chờ danh mục), bánh răng
+2. **Không đặt trước khi xác nhận:** kit toàn bộ (chờ danh mục), bánh răng
    M4/POM của thingbot-v22 (không dùng — jack dùng 16:32 module 1,0),
    caster số lượng (chờ C1 đo pitch/trail/H), puly/đai (chờ xác nhận số răng/bề rộng
-   đai với shop + coupon C4), cột leo chiều dài cuối (Đất 430 BLOCKED).
+   đai với shop + coupon C4), cột leo chiều dài cuối (chờ đo xà thật và tính lại hành trình, xem `docs/SUA-CO-LEO.md` mục 0).
 3. **Mỗi món hỏi shop ảnh thước đo + ảnh nhãn/mã** trước khi chốt: thân/trục TT,
    nhông/góc MG996R, đế/pitch caster, số răng puly, vòng bi đúng mã 625ZZ/626ZZ.
    Giá trong bảng là giá đã thấy khi khảo sát; dòng ghi `CHƯA GIÁ` là chưa khảo sát
@@ -35,8 +34,8 @@ chỉ leo Đất, khóa Nước. Coupon/bench: `coupon/BENCH-COUPON.md`.
 | 1.3 | Pin 18650 xả cao mới, cặp cố định | 2 | +2 đến +4 | Samsung 25R Shopee 55–95k/cell | Cell mới, xả cao thật, cùng lô; cặp chênh <0,02 V khi dùng; đế pin + dây đai giữ (mục 4) |
 | 1.4 | **TT vàng 1:90 trục đơn kim loại** M1–M4: thân 64,50×22,40×18,80, trục Ø5,4 dẹt 3,7 nhô 9,1, lỗ gá 2×Ø3 tâm 17,3 | 4 | +2 | Shopee 75.808–97.350 đ/con | Thân vàng đúng 1:90 (không lấy 1:120/1:48), trục đơn kim loại (không trục đôi/nhựa), ảnh thước trục/dẹt/nhô; ghép cặp M1/M2 lệch rpm <3% sau bench; không dùng số 200 rpm cho 1:90 (bench rpm/dòng/mô-men từng con) |
 | 1.5 | **MG996R 180° nhông kim loại** S1/S4/S5: 54,1×19,9×43,9, ~60 g, ~12 kg·cm/6V | 3 | +1 | Shopee 91.770–110k; bản kim loại 156–161k | Đúng bản 180° (không 360° quay liên tục), nhông kim loại thật (giá thấp có thể nhông nhựa — hỏi rõ), horn + vít kèm, chiều dài dây đo thật (S4 routed cần ~270 mm gồm dự trữ) |
-| 1.6 | **MG90S** S2/S3: thân 22,5, tai gá 32,5, rộng 12, đáy–horn 35,5, ~14 g, dây 25 cm | 2 (chờ BTC) | +2 | Shopee khoảng 51–110k phân loại | Nhông kim loại, góc ~90° thiết kế; **hợp lệ thi chờ BTC** (luật gốc chỉ nêu SG90/MG996R) — không mua số lượng; gá C3 phải lắp được cả SG90 |
-| 1.7 | **SG90 dự phòng** (fallback nếu BTC không duyệt MG90S) | 0 | mua sẵn 2 | Shopee 46–130k phân loại | Đúng SG90, horn/vít kèm; thử lắp gá S2/S3 bằng shim ở C3 và xả đúng-1 ở C8 trước khi cần |
+| 1.6 | ~~MG90S~~ **KHÔNG MUA** | 0 | 0 | — | Không có trong danh sách servo của luật RE02 (chỉ SG90 hoặc MG996R) |
+| 1.7 | **SG90 180°** S2/S3 | 2 | +2 | Shopee 46–130k phân loại | Đúng SG90 loại 180°, không lấy loại quay liên tục; horn/vít kèm. Đo thân, tai gá, dây và cân thật, rồi thử gá ở C3 và xả đúng-1 ở C8 |
 | 1.8 | Bánh vàng Ø65 lái vi sai + hub | 2 | +1 cặp nếu mòn/nứt | CHƯA GIÁ — khảo sát VN | Ø65 thật, rộng bánh, hốc/mặt bích hub (BLOCKED chưa đo — đo bánh thật trước khóa hub C2), lỗ trục/dẹt nếu có |
 | 1.9 | Sạc 18650, dây/đầu nối harness, công tắc, nhãn dây M1–M4/S1–S5 | 1 bộ | dây/đầu nối +20% | CHƯA GIÁ — khảo sát VN | Phụ kiện, tách khỏi giá robot; máng dây lòng chính ≥20×15, nhánh ≥15×15, cua R≥30 (in, mục 4) |
 
@@ -66,8 +65,8 @@ chỉ leo Đất, khóa Nước. Coupon/bench: `coupon/BENCH-COUPON.md`.
 | 3.1 | Nhựa PETG (khung/gá chịu lực, ~80% nhựa trên xe) | **2 kg** (hoặc 1 kg + mốc đặt bổ sung khi còn <400 g) | — | Tổng tiêu thụ ước 0,98–1,28 kg gồm coupon/F11/hỏng; PETG 1 kg thiếu dự trữ |
 | 3.2 | Nhựa PLA+ (FIFO/cam/vỏ/khay) | 0,5 kg | — | Coupon C5/C8 + mặt F4/F5/F8 |
 | 3.3 | Nhựa TPU 95A (cánh/đệm/spider coupling/lưỡi mềm) | 0,25 kg | — | In chậm, không brim cứng |
-| 3.4 | Nhôm hộp 15×15 L360 ×2, 12×12 L340 ×2, 10×10 L230 ×1 (cột/tay) | 1 bộ | +1 đoạn mỗi cỡ | Tự chế không in (>330); xác nhận thành 0,8–1,0; **chiều dài cột leo cuối chờ định nghĩa Đất 430** |
-| 3.5 | Cột cờ 300 + tay cờ 230 + collar chặn cột | 1 bộ | +1 cột | Kẹp cách đầu cột 55–60, hàm kẹp ≥30 lót TPU/PET, lò xo kẹp 15–25 N; cân cột+cờ thật |
+| 3.4 | Nhôm hộp 15×15 L360 ×2, 12×12 L340 ×2, 10×10 L230 ×1 (cột/tay) | 1 bộ | +1 đoạn mỗi cỡ | Tự chế không in (>330); xác nhận thành 0,8–1,0; **chiều dài cột leo cuối chờ đo xà thật và tính lại hành trình** |
+| 3.5 | Cột cờ **120–150** (luật B.2.3.3) + tay cờ 230 (tầm với phải tính lại) + collar chặn cột | 1 bộ | +1 cột | Kẹp cách đầu cột 55–60, hàm kẹp ≥30 lót TPU/PET, lò xo kẹp 15–25 N; cân cột+cờ thật |
 | 3.6 | PET tấm 160×67 / 176×88 (lược/nắp FIFO/ray stripper 0,65), mica tấm | 1 bộ | +1 tấm PET | PET lược/nắp không in; nắp FIFO khe trên bóng 4–5 |
 | 3.7 | Roller mút Ø60 L156 (lõi trục D5) | 1 | +1 roller | Mặt roller 1,309× băng; ép bóng ~4 mm, đo lực kéo ở C4 |
 | 3.8 | Pad POM cột trượt (khe 0,15/bên, dài 20–25), bạc POM | 1 bộ | +1 bộ pad | Overlap cột ≥100, collar khóa; thử ở C7 |
@@ -105,7 +104,7 @@ chỉ leo Đất, khóa Nước. Coupon/bench: `coupon/BENCH-COUPON.md`.
 Shop: ____  Ngày hỏi: ____  Link/mã: ____  Giá + ship: ____  Tồn kho: ____
 [ ] Ảnh thật + ảnh thước đo kích thước chính (thân/trục/đế/số răng)
 [ ] Đúng mã/bản: TT 1:90 trục đơn kim loại / MG996R 180 nhông kim loại /
-    MG90S / SG90 / caster đế 37x32 / 625ZZ / 626ZZ / đai GT2 đúng dài / puly đúng răng
+    SG90 180 / caster đế 37x32 / 625ZZ / 626ZZ / đai GT2 đúng dài / puly đúng răng
 [ ] Phụ kiện kèm: horn, vít, receiver, đế pin, collar, vít chí
 [ ] Chiều dài dây servo/TT đo thật: ____ mm
 [ ] Đổi trả nếu sai mã/thông số: ____  Bảo hành: ____

@@ -1,0 +1,10 @@
+// Đường đai rulo trước: trục đảo chiều (z −1,74, y 67,92) → rulo (z 115, y 62..72). Bánh răng đảo chiều quay quanh BSLO (0,48), bán kính ăn khớp 20 mm.
+const B = [0, 48], RG = 20, F = [115, 62]; const dai = (C: number, a: number, b: number) => { const g = Math.asin((b - a) / C); return 2 * C * Math.cos(g) + Math.PI * (a + b) + 2 * g * (b - a); };
+const jack = (g: number) => [B[0] + RG * Math.sin(g), B[1] + RG * Math.cos(g)]; const g0 = Math.atan2(-1.74, 19.92);
+for (const [n1, n2, L] of [[16, 40, 290], [20, 50, 300], [20, 50, 302], [20, 50, 304], [18, 45, 296], [18, 45, 300]]) { const a = n1 / Math.PI, b = n2 / Math.PI; const len = (g: number, y: number) => { const j = jack(g); return dai(Math.hypot(F[0] - j[0], y - j[1]), a, b); };
+  let lo = -.6, hi = .6; for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; len(m, 62) > L ? (lo = m) : (hi = m); } const g = (lo + hi) / 2, j = jack(g); let mx = -1e9, mn = 1e9; for (let y = 62; y <= 72; y += .1) { const d = len(g, y) - L; mx = Math.max(mx, d); mn = Math.min(mn, d); }
+  const C = Math.hypot(F[0] - j[0], F[1] - j[1]), wrap = (Math.PI - 2 * Math.asin((b - a) / C)) / (2 * Math.PI) * n1;
+  // nhánh dưới; lưng đai cách đường pitch 0,38 mm (đai dày 1,38, răng 0,75, pitch cách chân răng 0,254)
+  const yb = (z: number) => { const jb = Math.atan2(F[1] - j[1], F[0] - j[0]), u = jb - Math.asin((b - a) / C); return j[1] + (z - j[0]) * Math.tan(u) - (a + .38) / Math.cos(u); };
+  console.log(`${n1}T/${n2}T đai ${L}: ở trục hiện tại cần ${len(g0, 62).toFixed(2)}, lệch ${(len(g0, 62) - L).toFixed(2)} mm; xoay giá đảo chiều ${((g - g0) * 180 / Math.PI).toFixed(2)}° → trục z ${j[0].toFixed(2)}, y ${j[1].toFixed(2)}, tâm ${C.toFixed(2)}; rulo nhấc 0–10 mm đổi dài ${mn.toFixed(2)}..${mx.toFixed(2)}; răng ăn khớp ${wrap.toFixed(1)}`);
+  console.log('   lưng nhánh dưới y tại z: ' + [0, 20, 40, 52, 60, 80, 95].map(z => `${z}→${yb(z).toFixed(1)}`).join('  ') + `; đáy vành puly rulo Ø${(b * 2 + 5).toFixed(1)}: y ${(62 - b - 2.5).toFixed(1)}; đáy vành puly nhỏ y ${(j[1] - a - 2.4).toFixed(1)}, cách trục BSLO Ø5 ${(RG - a - 2.4 - 2.5).toFixed(1)}`); }

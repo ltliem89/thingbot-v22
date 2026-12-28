@@ -1,0 +1,2 @@
+import * as G from 'C:/3D/AI_TEAM/QA9/share9/src/domain/m3Full9Physics.ts'; import * as C from './_ban_sao.ts';
+for (const [t, M] of [['gốc', G], ['bản sao', C]] as any) { const a = performance.now(), s = M.createFull9SimState({}); let w = 0; while (!s.finished) M.stepFull9Sim(s, .02); console.log(t, s.finishReason, 'jump', s.maxTransitionJumpMm.toFixed(2), 'xuyên', s.maxRigidPenMm.toFixed(2), s.maxRigidPenSource, 'bb', s.maxBallBallPenMm.toFixed(2), 'pin', s.maxPinPenMm.toFixed(2), 'tính', ((performance.now() - a) / 1000).toFixed(1) + 's'); }

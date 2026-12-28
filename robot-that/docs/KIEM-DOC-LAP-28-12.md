@@ -1,5 +1,8 @@
 # Kiểm độc lập gói robot-that thingbot-v22 trước push — 28/12/2026
 
+> **Đính chính theo luật, 28/12/2026.** Nội dung bên dưới giữ nguyên để làm hồ sơ.
+> S2/S3 dùng SG90, không dùng MG90S (RE02). Cột cờ phải dài 120–150 mm, không phải 300 mm (B.2.3.3). "Đất 430" là chiều dài đoạn xà, không phải độ cao, nên không có chuyện thiếu 176 mm (B.2.2.4).
+
 Phạm vi: đọc toàn bộ staging `robot-that/` (13 file Markdown, 1.256 dòng;
 `bench/`, `evidence/` rỗng) và tính lại độc lập các số then chốt.
 Không sửa file nào khác, không push, không mua, không in.
