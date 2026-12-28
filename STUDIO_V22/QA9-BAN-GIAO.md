@@ -4,7 +4,10 @@ Nguồn chung là nhánh main của ltliem89/thingbot-v22. Mốc đối chiếu 
 
 - Muse đối chiếu luật, phép tính và dữ liệu còn thiếu. OpenCode tích hợp mã và chạy thử. Studio làm trên bản robot đầy đủ cùng SHA. Codex đối chiếu kết quả trước khi duyệt.
 - QA9 F1-610 B là bản thử. Giữ riêng [robot thật P17-F](../robot-that/README.md) và [danh mục mua/in](F1-610-MUA-IN.md). Không cộng chéo khối lượng.
-- Bản này chỉ đồng bộ tài liệu. Sửa đổi P1 cục bộ chưa được tích hợp vào main. Cần kiểm cả M3 gốc và cải tiến, đường lực, S2/S4, dây W06, ngàm và vít trước khi in. Kết quả mô phỏng chưa xác nhận lắp thật.
+- Nhánh qa9-f1-610 là bản thử P1, chưa duyệt chế tạo. Tâm trụ P1 ở X −63 và Z −43,3 mm khi bật QA9. Ngàm vuông 5,4 mm dùng cho trụ 5 mm trong mô hình. Không dùng ngàm này cho ống Ø10.
+- Chạy Bun với tests/qa9.test.ts, tests/qa9Motion.ts và tests/weight9.ts. Quét 6100 vị trí bước 0,1 mm. Hộp bao P1 cách cánh gốc ít nhất 8 mm. Chạy riêng cấu hình improved được 3,5 mm. Thông 14 nhóm lỗ. Còn 3 khe hẹp gồm yên P1 cách mỗi đai 0,5 mm và ngàm dưới cách kẹp dây M2 0,95 mm. Phải thử dây W06, độ võng, chống tuột, tỳ bích và rung.
+- Muse báo TT xanh 1:90. Chờ xác nhận trục, kích thước và tải. Tách số đo TT vàng.
+- Sau chỉnh P1 dự báo 2455,0 g rỗng và 2479,3 g đủ bóng. Nếu thay toàn bộ 9 gá cũ, trừ 99,4 g còn 2355,6 g và 2379,9 g. Chưa cân thực.
 
 ## Đối chiếu chế tạo ngày 28/12/2026
 
@@ -42,4 +45,3 @@ Khe danh nghĩa nhỏ nhất giữa hai quả Ø40 là 1,68 mm. Độ dốc danh
 - Ống Ø10×1 có tiết diện 9π mm². Nếu nhôm 2,70 g/cm³ thì 0,07634 g/mm. Đoạn P2 dài danh nghĩa 218 mm nặng 16,64 g trước khoan, đoạn trước 230,33 mm nặng 17,58 g. Kiểm tra chiều sâu hai đầu âm và mẫu lắp trước cắt. Chỉ tính mỗi đoạn một lần.
 - Với giả thiết bánh quay 90 vòng/phút, xe lý tưởng 0,306 m/s. Nếu puly 36T cũng quay 90 vòng/phút thì đai 108 mm/s. Hai giá trị phải đo độc lập. Bài mô phỏng 90 rpm báo bóng đầu 4,97 s, bóng thứ 9 lúc 16,26 s, thoát 3 và xả 9. Không dùng mô phỏng này để kết luận P1 hết va chạm.
 - Hai sổ mass riêng. P17-F dự báo sau giảm 2325–2366 g trong [hồ sơ](https://github.com/ltliem89/thingbot-v22/blob/5380398/robot-that/README.md). Không khấu trừ 124 g đó khỏi QA9. QA9 trước chỉnh P1 dự báo 2352,2 hoặc 2451,6 g rỗng. Cần đối chiếu 9 gá cũ có tổng khối lượng 99,4 g. Mục tiêu 2375 g và trần 2400 g là nội bộ P17-F.
-

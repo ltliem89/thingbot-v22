@@ -1868,7 +1868,7 @@ export function buildF1FullRobot(
 
   // Chân cột chịu lực đỡ máng U xuống khung chassis
   const uP1 = evalUTrackForVariant(40, variant);
-  addStrut(gU, [uP1.x - 24, 62, uP1.z], [uP1.x - 24, uP1.y - 23, uP1.z], 5.0, matAlu, 'f1_u_post_1');
+  addStrut(gU, [uP1.x - 43, 62, uP1.z - 31.3], [uP1.x - 43, uP1.y - 23, uP1.z - 31.3], 5.0, matAlu, 'f1_u_post_1');
   const uP2 = evalUTrackForVariant(190, variant);
   addStrut(gU, [uP2.x + 26, 62, uP2.z], [uP2.x + 26, uP2.y - 23, uP2.z], 5.0, matAlu, 'f1_u_post_2');
   const uP3 = evalUTrackForVariant(340, variant);
@@ -1996,17 +1996,17 @@ export function buildF1FullRobot(
   robotGroup.add(qa8Brackets.group);
   let activeQa8Enabled = false;
 
+  let activeQa9Enabled = true;
   // QA9: P2 dời về (32,-138) trên dầm sau, 4 pát M3 mặt trước + giằng chéo, dây W01b/W05b dẫn lại, 7 nhãn 3D
   const qa9Built = buildQa9TroughAndM3(
     { alu: matAlu, frame: matFrame, steel: matSteel, brass: matBrass, dark: matTire },
     s3PivotY,
     track
   );
-  qa9Built.group.visible = false;
-  qa9Built.wireOverridesGroup.visible = false;
+  qa9Built.group.visible = true;
+  qa9Built.wireOverridesGroup.visible = true;
   robotGroup.add(qa9Built.group);
   robotGroup.add(qa9Built.wireOverridesGroup);
-  let activeQa9Enabled = false;
   const syncQa9WireSwap = () => {
     const toggleNames = [
       'wire_W01b_sw_to_ubec',
@@ -3410,6 +3410,11 @@ export function buildF1FullRobot(
       activeQa9Enabled = enabled;
       qa9Built.group.visible = enabled;
       qa8Brackets.group.visible = activeQa8Enabled && !enabled;
+      const uP1Obj = gU.getObjectByName('f1_u_post_1');
+      if (uP1Obj) {
+        uP1Obj.position.x = uP1.x - 24 - (enabled ? 19 : 0);
+        uP1Obj.position.z = uP1.z - (enabled ? 31.3 : 0);
+      }
       syncQa9WireSwap();
     },
     setQa9LabelsVisible: (visible: boolean) => {

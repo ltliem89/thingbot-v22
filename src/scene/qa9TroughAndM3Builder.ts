@@ -490,21 +490,24 @@ function addOuterEarWithM2(
     const cz = p.z + nz * sideSign * earDist;
     const cy = vFloorBot - S.thickMm / 2;
     ear.position.set(cx, cy, cz);
-    // Dùng hệ cơ sở trực chuẩn (tangent, outwardNormal, +Y) để 2 lỗ Ø2.4 thẳng đứng chính xác theo Y
+    // Hệ cơ sở THUẬN TAY PHẢI: local X = tiếp tuyến, local Y = pháp tuyến hướng ra ngoài (đã nhân sideSign),
+    // local Z = T × N_out = (0, -sideSign, 0) → với sideSign=-1 là +Y, nên 2 lỗ Ø2.4 khoan thẳng đứng theo Y.
+    // (Trước đây thiếu sideSign ở trục giữa nên ma trận phản xạ det=-1, sản phẩm quaternion bị xoay sai.)
+    const outN = new THREE.Vector3(nx * sideSign, 0, nz * sideSign);
     ear.quaternion.setFromRotationMatrix(
       new THREE.Matrix4().makeBasis(
         new THREE.Vector3(tx, 0, tz),
-        new THREE.Vector3(nx, 0, nz),
-        new THREE.Vector3(0, 1, 0)
+        outN,
+        new THREE.Vector3(0, -sideSign, 0)
       )
     );
     g.add(ear);
 
-    // Gân tam giác 3 mm ôm lưng vách ngoài xuống đáy tai (nằm gọn phía trong 2 lỗ M2)
+    // Gân tam giác 3 mm dựng đứng trên mặt tai, tựa mặt ngoài vách yên (u = outerWall + bề dày vách)
     const gusBase = addTriGusset(
       g,
       [0, 0],
-      [sideSign * 5.0, 0],
+      [S.earDepthMm - S.earThickMm, 0],
       [0, 7.5],
       S.gussetThickMm,
       matEar,
@@ -513,15 +516,15 @@ function addOuterEarWithM2(
       id
     );
     gusBase.position.set(
-      p.x + nx * sideSign * S.outerWallHalfWMm,
-      vFloorBot - S.thickMm / 2 + 1.2,
-      p.z + nz * sideSign * S.outerWallHalfWMm
+      p.x + outN.x * (S.outerWallHalfWMm + S.earThickMm),
+      vFloorBot - 0.05,
+      p.z + outN.z * (S.outerWallHalfWMm + S.earThickMm)
     );
     gusBase.quaternion.setFromRotationMatrix(
       new THREE.Matrix4().makeBasis(
-        new THREE.Vector3(nx, 0, nz),
+        outN,
         new THREE.Vector3(0, 1, 0),
-        new THREE.Vector3(-tx, 0, -tz)
+        new THREE.Vector3(-sideSign * tx, 0, -sideSign * tz)
       )
     );
 
@@ -533,7 +536,7 @@ function addOuterEarWithM2(
         new THREE.Vector3(bx, cy, bz),
         'y',
         2.0,
-        8.5,
+        6.0,
         3.8,
         1.6,
         1,
@@ -600,18 +603,25 @@ export function buildQa9TroughAndM3(
 
   const p1SaddlePt = evalUTrackForVariant(p1.sMm, '610');
   const p1FloorBot = p1SaddlePt.y - QA8_SADDLE_SPEC.floorBotOffsetFromBallCtrMm;
-  addBox(gP1, 3.0, 8.0, 12.0, -42.2, p1FloorBot - 6.5, p1.postCenterZ, matPetgP1, track, 'qa9_p1_top_collar_arm', 'printed', 'P1');
+  addBox(gP1, 2.0, 8.0, 12.0, -41.9, p1FloorBot - 6.5, p1.postCenterZ, matPetgP1, track, 'qa9_p1_top_collar_arm', 'printed', 'P1');
   const p1TopGus = addTriGusset(gP1, [0, 0], [0, -8.5], [8.5, 0], 3.0, matPetgP1, track, 'qa9_p1_top_gusset', 'P1');
   p1TopGus.position.set(-40.5, p1FloorBot - 2.5, p1.postCenterZ);
-  addBoltAssembly(gP1, new THREE.Vector3(-41.3, p1FloorBot - 6.5, p1.postCenterZ), 'x', 2.5, 9.0, 4.6, 2.0, 1, mats.steel, mats.brass, track, 'qa9_p1_post_lock_bolt', 'P1');
 
-  const p1SpanX = p1.bridgeXMax - p1.bridgeXMin;
-  const p1MidX = (p1.bridgeXMin + p1.bridgeXMax) / 2;
+  // Dầm rỗng né puly & tháp S4 (không che cấn):
+  // - 3 thanh chord bề rộng Z[-21,-15.5] (hở 1.44 mm tới puly f1_pulley_r_lo_fl_* có Z_min=-14.06)
+  // - 3 thanh bắt đầu từ mặt trong mặt bích X=-55 (end x=-55 instead of -40)
+  // - Mặt bích vẫn phủ trọn Z[-21,-14.5] × Y[47.2,61.8] chứa 2 lỗ Ø3.4 xuyên dầm phải.
+  const p1ChordXMin = p1.bridgeXMin + 2.5; // -77.5
+  const p1ChordZMax = p1.bridgeZMax - 1.0; // -15.5
+  const p1SpanX = -55 - p1ChordXMin;
+  const p1MidX = (p1ChordXMin + -55) / 2;
   const p1MidZ = (p1.bridgeZMin + p1.bridgeZMax) / 2;
-  const p1BridgeD = p1.bridgeZMax - p1.bridgeZMin; // 6.5 mm
-  addBox(gP1, p1SpanX, 1.5, p1BridgeD, p1MidX, p1.bridgeYMax - 0.75, p1MidZ, matPetgP1, track, 'qa9_p1_bridge_top_chord', 'printed', 'P1');
-  addBox(gP1, p1SpanX, 4.5, p1BridgeD, p1MidX, 54.5, p1MidZ, matPetgP1, track, 'qa9_p1_bridge_mid_web', 'printed', 'P1');
-  addBox(gP1, p1SpanX, 1.5, p1BridgeD, p1MidX, p1.bridgeYMin + 0.75, p1MidZ, matPetgP1, track, 'qa9_p1_bridge_bot_chord', 'printed', 'P1');
+  const p1BridgeD = p1.bridgeZMax - p1.bridgeZMin; // 6.5 mm (mặt bích)
+  const p1ChordD = p1ChordZMax - p1.bridgeZMin; // 5.5 mm
+  const p1ChordMidZ = (p1.bridgeZMin + p1ChordZMax) / 2;
+  addBox(gP1, p1SpanX, 1.5, p1ChordD, p1MidX, p1.bridgeYMax - 0.75, p1ChordMidZ, matPetgP1, track, 'qa9_p1_bridge_top_chord', 'printed', 'P1');
+  addBox(gP1, p1SpanX, 4.5, p1ChordD, p1MidX, 54.5, p1ChordMidZ, matPetgP1, track, 'qa9_p1_bridge_mid_web', 'printed', 'P1');
+  addBox(gP1, p1SpanX, 1.5, p1ChordD, p1MidX, p1.bridgeYMin + 0.75, p1ChordMidZ, matPetgP1, track, 'qa9_p1_bridge_bot_chord', 'printed', 'P1');
 
   const p1Flange = createPerforatedPlate(
     p1BridgeD,
@@ -626,17 +636,28 @@ export function buildQa9TroughAndM3(
     'qa9_p1_rail_bridge_flange',
     'P1'
   );
-  p1Flange.position.set(p1.bridgeXMin + 1.25, (p1.bridgeYMin + p1.bridgeYMax) / 2, p1MidZ);
+  // Mặt bích lùi vào +1.05 mm so với X_min của cầu (X[-78.95,-76.45]) → hở 1.05 mm tới qa7_s4_tower_post / rail_foot (X ≤ -80),
+  // vẫn phủ 1.05 mm lên đầu 3 thanh chord (bắt đầu X=-77.5) và được 2 bulông M3 xuyên qua lỗ Ø3.4.
+  p1Flange.position.set(p1.bridgeXMin + 2.3, (p1.bridgeYMin + p1.bridgeYMax) / 2, p1MidZ);
   p1Flange.rotation.y = Math.PI / 2;
   gP1.add(p1Flange);
-
   for (const [idx, by] of p1.railBoltY.entries()) {
-    addBoltAssembly(gP1, new THREE.Vector3(-62.0, by, p1.railBoltZ), 'x', 3.0, p1.railBoltLenMm + 6.0, 5.5, 3.0, -1, mats.steel, mats.brass, track, `qa9_p1_rail_bolt_${idx}`, 'P1');
+    addBoltAssembly(gP1, new THREE.Vector3(-71.0, by, p1.railBoltZ), 'x', 3.0, 32.0, 5.5, 3.0, -1, mats.steel, mats.brass, track, `qa9_p1_rail_bolt_${idx}`, 'P1');
   }
-  addBox(gP1, 9.5, 10.5, 3.2, -44.2, 68.25, -16.1, matPetgP1, track, 'qa9_p1_rear_riser', 'printed', 'P1');
-  addBox(gP1, 9.5, 10.5, 2.5, -44.2, 68.25, -13.2, matPetgP1, track, 'qa9_p1_post_clamp', 'printed', 'P1');
-  const p1BotGus = addTriGusset(gP1, [0, 0], [-14.0, 0], [0, 10.5], 3.0, matPetgP1, track, 'qa9_p1_bot_gusset', 'P1');
-  p1BotGus.position.set(-48.5, p1.bridgeYMax - 1.5, -17.75);
+  const p1BotGus = addTriGusset(gP1, [0, 0], [-14.0, 0], [0, 13.0], 3.0, matPetgP1, track, 'qa9_p1_bot_gusset', 'P1');
+  p1BotGus.position.set(-56.0, p1.bridgeYMax - 1.5, -17.75);
+  addBox(gP1, 5, 10, 22.1, -63, 66, -27.55, matPetgP1, track, 'qa9_p1_lower_link_body', 'printed', 'P1');
+  addBox(gP1, 9.4, 10, 2, -63, 66, -39.6, matPetgP1, track, 'qa9_p1_lower_socket_front', 'printed', 'P1');
+  addBox(gP1, 9.4, 10, 2, -63, 66, -47.0, matPetgP1, track, 'qa9_p1_lower_socket_back', 'printed', 'P1');
+  addBox(gP1, 2, 10, 5.4, -66.7, 66, -43.3, matPetgP1, track, 'qa9_p1_lower_socket_left', 'printed', 'P1');
+  addBox(gP1, 2, 10, 5.4, -59.3, 66, -43.3, matPetgP1, track, 'qa9_p1_lower_socket_right', 'printed', 'P1');
+  addBox(gP1, 5, 8, 11.1, -63, p1FloorBot - 6.5, -33.05, matPetgP1, track, 'qa9_p1_upper_link_z', 'printed', 'P1');
+  addBox(gP1, 25, 8, 5, -53, p1FloorBot - 6.5, -25, matPetgP1, track, 'qa9_p1_upper_link_x', 'printed', 'P1');
+  addBox(gP1, 2, 8, 4.5, -41.9, p1FloorBot - 6.5, -20.25, matPetgP1, track, 'qa9_p1_upper_return', 'printed', 'P1');
+  addBox(gP1, 9.4, 8, 2, -63, p1FloorBot - 6.5, -39.6, matPetgP1, track, 'qa9_p1_upper_socket_front', 'printed', 'P1');
+  addBox(gP1, 9.4, 8, 2, -63, p1FloorBot - 6.5, -47.0, matPetgP1, track, 'qa9_p1_upper_socket_back', 'printed', 'P1');
+  addBox(gP1, 2, 8, 5.4, -66.7, p1FloorBot - 6.5, -43.3, matPetgP1, track, 'qa9_p1_upper_socket_left', 'printed', 'P1');
+  addBox(gP1, 2, 8, 5.4, -59.3, p1FloorBot - 6.5, -43.3, matPetgP1, track, 'qa9_p1_upper_socket_right', 'printed', 'P1');
 
   // =========================================================================
   // P2 (s=155): DỜI VỀ (32, -138) TRÊN chassis_cross_rear (0 cấn M4/S5/PCB/dây!)
@@ -660,14 +681,16 @@ export function buildQa9TroughAndM3(
   tag(p2Tube, 'tube', 'P2');
   gP2.add(p2Tube);
 
-  // Đầu âm đáy Ø10.3/Ø16.3 sâu 24 mm (chẻ khe chốt chống xoay Y=74)
-  const p2BotLo = new THREE.Mesh(createSplitSocketGeo(p2.socketBoreDiaMm, p2.socketOuterDiaMm, 9.0, 0, Math.PI * 2, track), matPetgP2);
-  p2BotLo.position.set(p2.tubeCenterX, 62.0, p2.tubeCenterZ);
+  // Đầu âm đáy Ø10.3/Ø16.3 (chẻ khe chốt chống xoay Y=74):
+  // đáy đầu âm nâng lên Y=63.5 → hở 1.5 mm trên mặt dầm chassis_cross_rear (Y_top=62.0),
+  // khe chốt [71.5, 76.5] rộng 5.0 mm cho chốt Ø3 (tim Y=74) = hở 1.0 mm mỗi phía.
+  const p2BotLo = new THREE.Mesh(createSplitSocketGeo(p2.socketBoreDiaMm, p2.socketOuterDiaMm, 8.0, 0, Math.PI * 2, track), matPetgP2);
+  p2BotLo.position.set(p2.tubeCenterX, 63.5, p2.tubeCenterZ);
   p2BotLo.name = 'qa9_p2_bot_socket_lo';
   tag(p2BotLo, 'printed', 'P2');
   gP2.add(p2BotLo);
-  const p2BotHi = new THREE.Mesh(createSplitSocketGeo(p2.socketBoreDiaMm, p2.socketOuterDiaMm, 9.0, 0, Math.PI * 2, track), matPetgP2);
-  p2BotHi.position.set(p2.tubeCenterX, 77.0, p2.tubeCenterZ);
+  const p2BotHi = new THREE.Mesh(createSplitSocketGeo(p2.socketBoreDiaMm, p2.socketOuterDiaMm, 9.5, 0, Math.PI * 2, track), matPetgP2);
+  p2BotHi.position.set(p2.tubeCenterX, 76.5, p2.tubeCenterZ);
   p2BotHi.name = 'qa9_p2_bot_socket_hi';
   tag(p2BotHi, 'printed', 'P2');
   gP2.add(p2BotHi);
@@ -774,7 +797,8 @@ export function buildQa9TroughAndM3(
   addBox(gP3, p3SpanX, 4.6, p3BridgeD, p3MidX, 54.0, p3MidZ, matPetgP3, track, 'qa9_p3_bridge_mid_web', 'printed', 'P3');
   addBox(gP3, p3SpanX, 2.2, p3BridgeD, p3MidX, p3.bridgeYMin + 1.1, p3MidZ, matPetgP3, track, 'qa9_p3_bridge_bot_chord', 'printed', 'P3');
   addBox(gP3, 6.5, 4.5, 8.0, p3.postCenterX, 64.2, p3.postCenterZ, matPetgP3, track, 'qa9_p3_foot_pad', 'printed', 'P3');
-  const p3BotGus = addTriGusset(gP3, [0, 0], [10.0, 0], [0, 7.2], 3.0, matPetgP3, track, 'qa9_p3_bot_gusset', 'P3');
+  // Đỉnh gân hạ từ 7.2 → 6.0 mm (Y_top=68.0) → hở 2.0 mm dưới mặt dưới vòm arch_top_left (Y=70.0)
+  const p3BotGus = addTriGusset(gP3, [0, 0], [10.0, 0], [0, 6.0], 3.0, matPetgP3, track, 'qa9_p3_bot_gusset', 'P3');
   p3BotGus.position.set(p3.postCenterX - 4.5, p3.bridgeYMax, p3.postCenterZ);
   for (const [idx, by] of p3.railBoltY.entries()) {
     addBoltAssembly(gP3, new THREE.Vector3(91.25, by, p3.railBoltZ), 'x', 3.0, p3.railBoltLenMm, 5.5, 3.0, 1, mats.steel, mats.brass, track, `qa9_p3_rail_bolt_${idx}`, 'P3');
@@ -789,10 +813,18 @@ export function buildQa9TroughAndM3(
   const p4 = QA8_SPEC.p4;
   gP4.add(createConformingSaddleMesh(p4.sMm, matPetgP4, track, 'qa9_p4_saddle', 'P4'));
   addOuterEarWithM2(gP4, p4.sMm, -1, matPetgP4, mats.steel, mats.brass, track, 'P4', false);
-  addBox(gP4, 10.0, p4.clampYMax - p4.clampYMin, 9.5, p4.postCenterX - 0.5, (p4.clampYMin + p4.clampYMax) / 2, p4.postCenterZ, matPetgP4, track, 'qa9_p4_post_collar', 'printed', 'P4');
-  addBoltAssembly(gP4, new THREE.Vector3(p4.postCenterX - 0.5, p4.clampBoltY, p4.postCenterZ), 'z', 2.5, 16.0, 4.6, 2.0, 1, mats.steel, mats.brass, track, 'qa9_p4_collar_bolt', 'P4');
+  // Vòng kẹp trên f1_u_post_3: nâng đáy lên Y=257.5 → hở 1.50 mm trên đỉnh ngàm QA7.7 qa74_opp_post_clamp_* (Y_top=256.0)
+  // và hở 1.08 mm dưới sàn máng xả S1 khi gập 82° (f1_chute_floor Y_max=256.42 tại 82°).
+  const p4ClampYMin = Math.max(p4.clampYMin, 257.5);
+  const p4ClampH = p4.clampYMax - p4ClampYMin;
+  addBox(gP4, 10.0, p4ClampH, 9.5, p4.postCenterX - 0.5, (p4ClampYMin + p4.clampYMax) / 2, p4.postCenterZ, matPetgP4, track, 'qa9_p4_post_collar', 'printed', 'P4');
+  // Bulông vòng kẹp ngắn lại còn L=12 (đầu ở Z=65.5 thay vì 67.5) → hở ≥ 2 mm khi máng xả S1 gập 82°
+  // Tim bulông nâng lên 259.75 → đầu/đai ốc (R2.3) có Y_min=257.45: hở 1.45 mm trên ngàm QA7.7 & 1.03 mm dưới sàn S1@82°
+  const p4CollarBoltY = Math.max(p4.clampBoltY, p4ClampYMin + 2.25);
+  addBoltAssembly(gP4, new THREE.Vector3(p4.postCenterX - 0.5, p4CollarBoltY, p4.postCenterZ), 'z', 2.5, 12.0, 4.6, 2.0, 1, mats.steel, mats.brass, track, 'qa9_p4_collar_bolt', 'P4');
   const p4Gus = addTriGusset(gP4, [0, -2.3], [0, 0], [-10.0, 0], 3.0, matPetgP4, track, 'qa9_p4_top_gusset', 'P4');
-  p4Gus.position.set(p4.postCenterX - 4.5, p4.clampYMax - 2.5, p4.postCenterZ);
+  // Gân đặt sát vòng kẹp (Y[257.6,259.9]): hở 1.6 mm trên ngàm QA7.7 & 1.18 mm dưới sàn S1@82°
+  p4Gus.position.set(p4.postCenterX - 4.5, p4ClampYMin + 2.4, p4.postCenterZ);
 
   // =========================================================================
   // MẶT TRƯỚC MÁNG ĐƯA BÓNG LÊN M3 (f1_elev_front_guide — khác máng xả S1!):
