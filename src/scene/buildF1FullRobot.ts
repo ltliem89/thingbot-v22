@@ -58,6 +58,7 @@ import { buildQa76FrontMountAssembly } from './qa76FrontMountBuilder';
 import { buildQa77FrontMountAssembly } from './qa77FrontMountBuilder';
 import { buildQa8TroughBrackets } from './qa8TroughBracketsBuilder';
 import { buildQa9TroughAndM3 } from './qa9TroughAndM3Builder';
+import { buildM4DualGearbox, type M4DualGearboxHandle } from './m4DualGearboxBuilder';
 
 export interface F1FullRobotHandle {
   /** Biến thể đai nâng GT2 đang lắp ('610' mặc định | '672' đối chứng) */
@@ -140,6 +141,10 @@ export interface F1FullRobotHandle {
   qa6RouteGroups: Record<Qa6WireRouteId, THREE.Group>;
   /** Bật/tắt chế độ hình học QA5 Đu xà (giữ nguyên bản M4 cũ khi tắt) */
   setQa5Visible: (enabled: boolean, barSection?: Qa5BarSectionId) => void;
+  /** QA10 · Hộp số M4 hai tỷ số (duỗi 4:1 / nâng 11:1), ẩn mặc định để giữ nguyên các bài kiểm cũ */
+  m4DualGearbox: M4DualGearboxHandle;
+  /** Bật hộp số hai tỷ số: ẩn 4 bánh răng 8:1 cũ + cóc X=18, hiện cụm QA10 */
+  setM4DualVisible: (enabled: boolean) => void;
   /** Cập nhật tư thế QA5 trực tiếp từ Qa5Snapshot (ống trong, móc đôi, lẫy cóc 10°, tang Ø24, bánh răng, cáp tiếp tuyến 2:1) */
   applyQa5Pose: (snap: Qa5Snapshot) => void;
   /** Bật/tắt hiển thị từng tuyến dây QA6 W01..W08 */
@@ -2331,6 +2336,11 @@ export function buildF1FullRobot(
   attachGearHub(winchGearStage1Drive, matSteel, 5.0, 4.5, 1); // [39, 43.5] hở post_left X=45 (+1.5 mm)
   gWinch.add(winchGearStage1Drive);
 
+  // QA10 · Hộp số hai tỷ số chọn theo chiều quay (ẩn mặc định; bật bằng setM4DualVisible)
+  const m4DualGearbox = buildM4DualGearbox();
+  m4DualGearbox.group.visible = false;
+  gWinch.add(m4DualGearbox.group);
+
   // Trục nối motor M4 (X=33..56) đi xuyên qua gối f1_m4_post_left tại X=+48 kèm ổ bi Ø5
   const motExtShaft = new THREE.Mesh(track(new THREE.CylinderGeometry(2.5, 2.5, 23, 14)), matSteel);
   motExtShaft.rotation.z = Math.PI / 2;
@@ -3139,6 +3149,15 @@ export function buildF1FullRobot(
     legacyPawlB.visible = !enabled;
   };
 
+  const setM4DualVisible = (enabled: boolean) => {
+    m4DualGearbox.group.visible = enabled;
+    winchGearStage1Drive.visible = !enabled;
+    winchGearStage1Driven.visible = !enabled;
+    winchGearStage2Drive.visible = !enabled;
+    winchGearStage2Driven.visible = !enabled;
+    winchRatchet18.visible = !enabled;
+  };
+
   const applyQa5Pose = (snap: Qa5Snapshot) => {
     if (!qa5VisibleFlag) return;
     if (snap.barSection !== currentQa5BarSection) {
@@ -3356,6 +3375,8 @@ export function buildF1FullRobot(
     qa6ElectronicsGroup,
     qa6RouteGroups,
     setQa5Visible,
+    m4DualGearbox,
+    setM4DualVisible,
     applyQa5Pose,
     setQa6WireVisibility,
     qa7LoadPathGroups,
@@ -3417,6 +3438,7 @@ export function buildF1FullRobot(
     },
     dispose: () => {
       restoreQa7Mats();
+      m4DualGearbox.dispose();
       if (secBeltMesh) secBeltMesh.geometry.dispose();
       if (qa5BarMesh) qa5BarMesh.geometry.dispose();
       if (qa5ActiveHelix) qa5ActiveHelix.geometry.dispose();

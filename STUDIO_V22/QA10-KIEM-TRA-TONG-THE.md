@@ -1,0 +1,53 @@
+# QA10 · Hộp số M4 4/11 và kiểm tra tổng thể mô phỏng (01/01/2027)
+
+Nhánh `claude/hop-so-leo-4-nang-11-ha3u9x`, gốc `main` @ 85d8386. SIM_UNCALIBRATED, chưa thay đổi bản mặc định
+của các bài kiểm 3D cũ. Không sửa `SHA256SUMS.txt`, `public/repo/model.json` và các tệp có trong SHA256SUMS.
+
+## 1. Đã làm
+
+| Phần | Tệp |
+|---|---|
+| Tính toán, bố trí bánh răng giải số, kiểm va chạm, tự ép ăn khớp, dây liên tục, mô-men/tốc độ/răng/cóc, khối lượng Δ, chứng minh 2 ổ một chiều không làm được, trình tự firmware, mất điện, mô phỏng một lượt leo | `src/domain/m4DualRatioGearbox.ts` |
+| Mô hình 3D hộp số (mặt trời, cần lắc + hành tinh, 2 trục bậc, tang hai bậc, cóc + 2 lẫy, tấm) | `src/scene/m4DualGearboxBuilder.ts` |
+| Gắn vào toàn xe F1, ẩn mặc định; `setM4DualVisible(true)` ẩn 4 bánh 8:1 cũ + cóc X=18 | `src/scene/buildF1FullRobot.ts` |
+| Tab mới "Hộp số M4 4/11": 3D (chỉ hộp số hoặc trong toàn xe), mặt phẳng bánh răng, chạy lượt leo, bảng kiểm | `src/components/M4DualRatioView.tsx`, `src/App.tsx` |
+| 9 nhóm kiểm tự động (tỷ số, bố trí, ăn khớp, dây, mô-men, lò xo, ổ một chiều, mô phỏng, báo cáo) | `tests/m4DualRatio.test.ts` |
+| Lệnh `npm test` chạy mọi `tests/*.test.ts` | `tests/runAll.mjs`, `package.json` |
+| Tài liệu thiết kế, BOM, ghi chú cụm leo | `robot-that/docs/HOP-SO-M4-4-11.md`, `robot-that/bom/BOM-MUA-VN.md` (mục 2b), `robot-that/docs/SUA-CO-LEO.md`, `robot-that/README.md` |
+
+Kết quả chính (2,434 kg, 90 rpm, 254 mm): duỗi 4,000:1 dự trữ 8,4×, 15,9 s; nâng 11,000:1 dự trữ 3,1×
+(đạt SF2 trên tải động), 43,6 s; cả lượt ≈ 59,9 s; khối lượng +71,3 g so với tời 8:1 (B). 16/16 mục kiểm QA10 đạt trên giấy.
+
+## 2. Kiểm tra tổng thể đã chạy được trong phiên này
+
+| Kiểm | Kết quả |
+|---|---|
+| Kiểm kiểu TypeScript toàn repo (src + tests), chế độ không strict, không có gói của dự án | Không lỗi trong mã của repo. Chỉ còn lỗi thiếu gói (react, three, lucide-react, vite, node types), do chưa cài gói |
+| `tests/m4DualRatio.test.ts` | ĐẠT |
+| `tests/m3Improved.test.ts` (thuần domain) | ĐẠT (8/8 mục OK) |
+| 10 tệp kiểm còn lại (v22, qa5–qa9, qa7x) | **CHƯA CHẠY**: cần gói `three` của dự án. Phiên này không cài gói của dự án khi chưa có đồng ý |
+| `vite build` | **CHƯA CHẠY**, cùng lý do |
+| `STUDIO_V22/SHA256SUMS.txt` | 16/17 khớp. `NHAT_KY.md` **lệch** (đã bị sửa ở các commit trước, tệp tổng kiểm chưa cập nhật) |
+
+Để chạy đủ: `npm install` rồi `npm test`, `npm run lint`, `npm run build`. Lưu ý `package.json` khai báo
+TypeScript ^7, mặc định strict, nên `npm run lint` có thể báo lỗi kiểu ẩn mà phiên này không thấy.
+
+## 3. Điểm không nhất quán tìm thấy (chưa sửa, cần chốt một nguồn)
+
+1. **Bán kính tang 3 nơi 3 số:** F1 (`f1MassAndWinch`, `buildF1FullRobot`) lõi R15; QA5/QA6 lõi r12 (hiệu dụng 12,6);
+   `robot-that` chốt r13. QA10 dùng r13.
+2. **"8:1" hiểu hai kiểu:** F1 là 8:1 bánh răng cộng cáp 2:1 (tổng 16:1); `robot-that` là đai 4:1 × cáp 2:1 = tổng 8:1.
+3. **Mô-men khả dụng M4:** 0,0981 N·m (`winch.ts`, K31 trong `acceptance.ts`) và 0,75 kgf·cm = 0,0736 N·m (`robot-that`).
+   QA10 dùng 0,0736 N·m (chặt hơn). Cả hai chưa bench.
+4. **Cóc:** 18T + 2 lẫy lệch 10° (F1, QA5) và 24T + 2 lẫy lệch 7,5° (`robot-that`). QA10 giữ 18T (tụt 1,19 mm); 24T cho 0,89 mm.
+5. **Lò xo trợ duỗi QA5 6,8 N** trái quy tắc phiên E ("không dùng lò xo phóng cơ cấu lên xà"). QA10 bỏ lò xo vì dây E kéo chủ động.
+6. **Dây tời:** Ø1,2 (F1) và Ø1,5–2 (`robot-that`). Với Ø1,5, rãnh E QA10 cần rộng ~13,2 mm thay vì 11,5.
+7. **Hành trình nâng:** 260 mm (F1) và 254 mm (`robot-that`); Đất 430 vẫn BLOCKED nên cả hai chưa khóa.
+8. **Cóc dời chỗ:** QA10 cần cóc ở X[−3; 2]; tay cam S5, lẫy QA5 và thanh khóa cơ trong mô hình cũ vẫn ở X≈18.
+9. **Chưa có lệnh test** trong `package.json` trước phiên này (đã thêm `npm test`).
+
+## 4. Việc tiếp theo
+
+- Cài gói, chạy đủ bài kiểm và build; bật `setM4DualVisible(true)` rồi chạy lại kiểm va chạm QA7–QA9 trước khi đặt QA10 làm mặc định.
+- Chốt một bộ số cho tang, dây, cóc, mô-men M4 rồi đồng bộ F1, QA5/QA6 và `robot-that`.
+- Quyết định tỷ số nâng theo thời gian trận: 11:1 an toàn mô-men nhưng chậm; 8:1 nhanh hơn và vẫn đạt SF2 trên giấy.
