@@ -6,12 +6,14 @@ import { ProductionView } from './components/ProductionView';
 import { ReportModal } from './components/ReportModal';
 import { V22View } from './components/V22View';
 import { F1View } from './components/F1View';
+import { M4DualRatioView } from './components/M4DualRatioView';
 
-type TabId = 'f1' | 'studio' | 'v22' | 'audit' | 'calc' | 'prod';
+type TabId = 'f1' | 'studio' | 'm4' | 'v22' | 'audit' | 'calc' | 'prod';
 
 const NAV_TABS: { id: TabId; label: string }[] = [
   { id: 'f1', label: 'F1 · 9 bóng' },
   { id: 'studio', label: '3D Studio' },
+  { id: 'm4', label: 'Hộp số M4 1/8' },
   { id: 'v22', label: 'V22 · T00–T11' },
   { id: 'audit', label: 'Lỗi P0–P2' },
   { id: 'calc', label: 'GT2 & W08' },
@@ -68,6 +70,8 @@ export default function App() {
           <F1View className="w-full h-full" />
         ) : tab === 'studio' ? (
           <Viewport3D className="w-full h-full" />
+        ) : tab === 'm4' ? (
+          <M4DualRatioView />
         ) : tab === 'v22' ? (
           <V22View />
         ) : tab === 'audit' ? (

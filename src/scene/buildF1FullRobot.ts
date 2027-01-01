@@ -58,6 +58,7 @@ import { buildQa76FrontMountAssembly } from './qa76FrontMountBuilder';
 import { buildQa77FrontMountAssembly } from './qa77FrontMountBuilder';
 import { buildQa8TroughBrackets } from './qa8TroughBracketsBuilder';
 import { buildQa9TroughAndM3 } from './qa9TroughAndM3Builder';
+import { buildM4DualGearbox, type M4DualGearboxHandle } from './m4DualGearboxBuilder';
 
 export interface F1FullRobotHandle {
   /** Biến thể đai nâng GT2 đang lắp ('610' mặc định | '672' đối chứng) */
@@ -140,6 +141,10 @@ export interface F1FullRobotHandle {
   qa6RouteGroups: Record<Qa6WireRouteId, THREE.Group>;
   /** Bật/tắt chế độ hình học QA5 Đu xà (giữ nguyên bản M4 cũ khi tắt) */
   setQa5Visible: (enabled: boolean, barSection?: Qa5BarSectionId) => void;
+  /** QA10 · Hộp số M4 hai tỷ số (duỗi 1:1 / nâng 8:1), ẩn mặc định để giữ nguyên các bài kiểm cũ */
+  m4DualGearbox: M4DualGearboxHandle;
+  /** Bật hộp số hai tỷ số: ẩn 4 bánh răng 8:1 cũ + cóc X=18, hiện cụm QA10 */
+  setM4DualVisible: (enabled: boolean) => void;
   /** Cập nhật tư thế QA5 trực tiếp từ Qa5Snapshot (ống trong, móc đôi, lẫy cóc 10°, tang Ø24, bánh răng, cáp tiếp tuyến 2:1) */
   applyQa5Pose: (snap: Qa5Snapshot) => void;
   /** Bật/tắt hiển thị từng tuyến dây QA6 W01..W08 */
@@ -2192,9 +2197,9 @@ export function buildF1FullRobot(
   addBox(postLeftGrp, 6, 4, 16, 48, 13.0, -105.5, matAlu, 'f1_m4_post_left_deck_foot'); // chân bắt sàn Y[11,15] Z[-113.5,-97.5]
   gWinch.add(postLeftGrp);
   // Thanh giằng ngang trên đỉnh hai gối tời (né cột leo Z=-113..-135 và bánh răng 48T Z≤-76)
-  addBox(gWinch, 102, 8, 12, 0, 149, -68, matAlu, 'f1_m4_top_bridge');
+  const m4TopBridge = addBox(gWinch, 102, 8, 12, 0, 149, -68, matAlu, 'f1_m4_top_bridge');
   // Thanh khóa cơ an toàn ngay trên bánh cóc
-  addBox(gWinch, 10, 8, 22, 18, 150, -96, matRedLock, 'f1_m4_mech_lock_bar');
+  const m4MechLockBar = addBox(gWinch, 10, 8, 22, 18, 150, -96, matRedLock, 'f1_m4_mech_lock_bar');
 
   // Trục tang Ø5 mm & 2 gối bi có vòng chặn dọc
   const drumShaft = new THREE.Mesh(track(new THREE.CylinderGeometry(2.5, 2.5, 103, 14)), matSteel);
@@ -2206,6 +2211,7 @@ export function buildF1FullRobot(
     const brg = new THREE.Mesh(track(new THREE.CylinderGeometry(6.5, 6.5, 7.2, 18)), matBearing);
     brg.rotation.z = Math.PI / 2;
     brg.position.set(bx, drY, drZ);
+    brg.name = 'f1_m4_drum_bearing';
     gWinch.add(brg);
   }
 
@@ -2253,6 +2259,7 @@ export function buildF1FullRobot(
   midBrg.rotation.z = Math.PI / 2;
   midBrg.position.set(48, midY, midZ);
   gWinch.add(midBrg);
+  midBrg.name = 'f1_m4_mid_bearing';
 
   // Helper gắn moay-ơ rời + vít trí M3 vào từng bánh răng (không xuyên khe dọc / không đụng gối)
   const attachGearHub = (
@@ -2330,6 +2337,11 @@ export function buildF1FullRobot(
   winchGearStage1Drive.name = m4Config === 'B' ? 'f1_m4_gear_16t_s1' : 'f1_m4_gear_18t_s1';
   attachGearHub(winchGearStage1Drive, matSteel, 5.0, 4.5, 1); // [39, 43.5] hở post_left X=45 (+1.5 mm)
   gWinch.add(winchGearStage1Drive);
+
+  // QA10 · Hộp số hai tỷ số chọn theo chiều quay (ẩn mặc định; bật bằng setM4DualVisible)
+  const m4DualGearbox = buildM4DualGearbox({ inRobot: true });
+  m4DualGearbox.group.visible = false;
+  gWinch.add(m4DualGearbox.group);
 
   // Trục nối motor M4 (X=33..56) đi xuyên qua gối f1_m4_post_left tại X=+48 kèm ổ bi Ø5
   const motExtShaft = new THREE.Mesh(track(new THREE.CylinderGeometry(2.5, 2.5, 23, 14)), matSteel);
@@ -2421,7 +2433,7 @@ export function buildF1FullRobot(
   s5Mount.disposables.forEach(track);
   robotGroup.add(s5Mount.group);
   // Thanh kéo liên kết S5 -> chốt cóc kép tại X=+18, Y=146, Z=-92
-  addStrut(gWinch, [60, 146, -68], [18, 146, -92], 2.5, matSteel, 'f1_s5_release_linkage');
+  const s5ReleaseLinkage = addStrut(gWinch, [60, 146, -68], [18, 146, -92], 2.5, matSteel, 'f1_s5_release_linkage');
 
   // QA7: Tay công xôn + gân chéo tam giác nối cứng S5_bracket (X=80.8) -> f1_u_post_2 (X=97.174), 0.00 mm xuyên!
   const qa7LoadPathS5 = new THREE.Group();
@@ -3124,6 +3136,7 @@ export function buildF1FullRobot(
   };
 
   let qa5VisibleFlag = false;
+  let m4DualOn = false;
   const setQa5Visible = (enabled: boolean, barSection?: Qa5BarSectionId) => {
     qa5VisibleFlag = enabled;
     qa5Group.visible = enabled;
@@ -3132,11 +3145,35 @@ export function buildF1FullRobot(
       rebuildQa5BarMesh(barSection);
     }
     // Ẩn cụm tang Ø30 / cáp / lẫy cóc cũ khi chạy QA5 (giữ nguyên khi tắt!)
-    winchDrum.visible = !enabled;
+    winchDrum.visible = !enabled && !m4DualOn;
     cabDeadToHook.visible = !enabled;
     cabHookToDrum.visible = !enabled;
-    legacyPawlA.visible = !enabled;
-    legacyPawlB.visible = !enabled;
+    legacyPawlA.visible = !enabled && !m4DualOn;
+    legacyPawlB.visible = !enabled && !m4DualOn;
+  };
+
+  // Các chi tiết của tời 8:1 cũ bị thay thế khi bật QA10 (trục tang dài, tang R15, trục giữa, cóc/lẫy X=18,
+  // thanh giằng đỉnh Y149 cắt qua bánh 45T, thanh khóa cơ X=18). Trục nối M4 và ổ gối giữ nguyên.
+  const m4LegacyReplaced: THREE.Object3D[] = [
+    winchGearStage1Drive,
+    winchGearStage1Driven,
+    winchGearStage2Drive,
+    winchGearStage2Driven,
+    winchRatchet18,
+    drumShaft,
+    midShaft,
+    midBrg,
+    m4TopBridge,
+    m4MechLockBar,
+    s5ReleaseLinkage,
+  ];
+  const setM4DualVisible = (enabled: boolean) => {
+    m4DualOn = enabled;
+    m4DualGearbox.group.visible = enabled;
+    for (const o of m4LegacyReplaced) o.visible = !enabled;
+    winchDrum.visible = !enabled && !qa5VisibleFlag;
+    legacyPawlA.visible = !enabled && !qa5VisibleFlag;
+    legacyPawlB.visible = !enabled && !qa5VisibleFlag;
   };
 
   const applyQa5Pose = (snap: Qa5Snapshot) => {
@@ -3356,6 +3393,8 @@ export function buildF1FullRobot(
     qa6ElectronicsGroup,
     qa6RouteGroups,
     setQa5Visible,
+    m4DualGearbox,
+    setM4DualVisible,
     applyQa5Pose,
     setQa6WireVisibility,
     qa7LoadPathGroups,
@@ -3417,6 +3456,7 @@ export function buildF1FullRobot(
     },
     dispose: () => {
       restoreQa7Mats();
+      m4DualGearbox.dispose();
       if (secBeltMesh) secBeltMesh.geometry.dispose();
       if (qa5BarMesh) qa5BarMesh.geometry.dispose();
       if (qa5ActiveHelix) qa5ActiveHelix.geometry.dispose();
