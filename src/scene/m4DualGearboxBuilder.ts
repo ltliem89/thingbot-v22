@@ -59,7 +59,12 @@ function rodX(r: number, x0: number, x1: number, mat: THREE.Material) {
   return mesh;
 }
 
-export function buildM4DualGearbox(): M4DualGearboxHandle {
+export interface M4DualGearboxOptions {
+  /** Gắn trong toàn xe F1: bỏ trục M4 vẽ trùng (xe đã có trục nối M4), thêm thanh giằng nâng cao + thanh khóa cơ dời về cóc mới */
+  inRobot?: boolean;
+}
+
+export function buildM4DualGearbox(opts: M4DualGearboxOptions = {}): M4DualGearboxHandle {
   const S = M4_DUAL_SPEC;
   const G = S.gears;
   const L = solveM4DualLayout();
@@ -78,6 +83,8 @@ export function buildM4DualGearbox(): M4DualGearboxHandle {
     cableE: new THREE.MeshStandardMaterial({ color: 0x0891b2, roughness: 0.6 }),
     plate: new THREE.MeshStandardMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.25, depthWrite: false }),
     pawl: new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.3, metalness: 0.7 }),
+    alu: new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.3, metalness: 0.8 }),
+    lock: new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 }),
   };
   const track = <T extends THREE.Mesh>(m: T): T => {
     geos.push(m.geometry);
@@ -94,7 +101,7 @@ export function buildM4DualGearbox(): M4DualGearboxHandle {
   const sun = track(spurGear(G.sun, mats.steel));
   sun.position.x = midX(G.sun);
   sunPivot.add(sun);
-  sunPivot.add(track(rodX(2.5, 33, 51, mats.steel)));
+  if (!opts.inRobot) sunPivot.add(track(rodX(2.5, 33, 51, mats.steel)));
   group.add(sunPivot);
 
   // --- Cần lắc + hành tinh (quay quanh trục M4) ---
@@ -152,8 +159,8 @@ export function buildM4DualGearbox(): M4DualGearboxHandle {
     }
     drumPivot.add(track(rodX(coil, x[0] + 1, x[0] + 1 + w * 0.55, coilMat)));
   };
-  addSpool(S.liftSpoolX, S.liftSpoolCoreR, rLiftMm, S.liftSpoolCoreR + 5, mats.cableL);
-  addSpool(S.extendSpoolX, S.extendSpoolCoreR, rExtendMm, S.extendSpoolCoreR + 5, mats.cableE);
+  addSpool(S.liftSpoolX, S.liftSpoolCoreR, rLiftMm, S.liftSpoolCoreR + S.liftFlangeExtraR, mats.cableL);
+  addSpool(S.extendSpoolX, S.extendSpoolCoreR, rExtendMm, S.extendSpoolCoreR + S.extendFlangeExtraR, mats.cableE);
   group.add(drumPivot);
 
   // --- 2 lẫy cóc lệch 10° (S5 nhấc khi duỗi) ---
@@ -170,17 +177,52 @@ export function buildM4DualGearbox(): M4DualGearboxHandle {
     group.add(p);
   }
 
-  // --- Tấm giữa & tấm trong (trong suốt); ổ ngoài nằm trên gối post_left X[45,51] ---
-  const yzPts = [L.O, L.A, L.B, L.D];
-  const yMin = Math.min(...yzPts.map((p) => p[0])) - 30;
-  const yMax = Math.max(...yzPts.map((p) => p[0])) + 30;
-  const zMin = Math.min(...yzPts.map((p) => p[1])) - 30;
-  const zMax = Math.max(...yzPts.map((p) => p[1])) + 30;
-  for (const px of [S.midPlateX, S.innerPlateX]) {
-    const plate = track(new THREE.Mesh(new THREE.BoxGeometry(px[1] - px[0], yMax - yMin, zMax - zMin), mats.plate));
-    plate.position.set((px[0] + px[1]) / 2, (yMin + yMax) / 2, (zMin + zMax) / 2);
+  // --- Tấm giữa (ổ trục A, B) & tấm trong (ổ trục B, tang) dạng thanh nối tâm ổ, rộng 14; ổ ngoài nằm trên gối post_left ---
+  const strip = (p: [number, number], q: [number, number], px: [number, number], name: string) => {
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]) + 14;
+    const plate = track(new THREE.Mesh(new THREE.BoxGeometry(px[1] - px[0], len, 14), mats.plate));
+    plate.position.set((px[0] + px[1]) / 2, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2);
+    plate.rotation.x = Math.atan2(q[1] - p[1], q[0] - p[0]); // trục dài cục bộ +Y quay tới hướng p→q
     plate.renderOrder = 2;
+    plate.name = name;
     group.add(plate);
+  };
+  strip(L.A, L.B, S.midPlateX, 'qa10_mid_plate');
+  strip(L.B, L.D, S.innerPlateX, 'qa10_inner_plate');
+
+  if (opts.inRobot) {
+    // Thanh giằng đỉnh hai gối tời nâng lên Y[163,171] để hở đỉnh răng bánh 45T (Y≤159,5) + 2 trụ nối trên đỉnh gối (Y145)
+    const { alu, lock } = mats;
+    const box = (w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material, name: string) => {
+      const m = track(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat));
+      m.position.set(x, y, z);
+      m.name = name;
+      group.add(m);
+      return m;
+    };
+    box(102, 8, 12, 0, S.raisedBridgeY, S.raisedBridgeZ, alu, 'qa10_m4_top_bridge_raised');
+    for (const x of [-48, 48]) box(6, S.raisedBridgeY - 4 - 145, 12, x, (145 + S.raisedBridgeY - 4) / 2, S.raisedBridgeZ, alu, `qa10_bridge_riser_${x > 0 ? 'l' : 'r'}`);
+    // Liên kết nhả lẫy S5 đi lại: vòng lên trên bánh 45T (Y165), xuống cạnh tấm trong X=5, tay quay ngang tới lẫy ở cóc X[−3,2]
+    const strut = (p: [number, number, number], q: [number, number, number], name: string) => {
+      const a3 = new THREE.Vector3(...p);
+      const b3 = new THREE.Vector3(...q);
+      const dir = b3.clone().sub(a3);
+      const m = track(new THREE.Mesh(new THREE.BoxGeometry(2.5, dir.length(), 2.5), mats.steel));
+      m.position.copy(a3.clone().add(b3).multiplyScalar(0.5));
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+      m.name = name;
+      group.add(m);
+    };
+    const s5Path: [number, number, number][] = [
+      [60, 146, -68],
+      [44, 165, -70],
+      [5, 165, -92],
+      [5, 140, -92],
+      [0, 140, -92],
+    ];
+    for (let i = 0; i < s5Path.length - 1; i++) strut(s5Path[i], s5Path[i + 1], `qa10_s5_release_linkage_${i + 1}`);
+    // Thanh khóa cơ dời về trên cóc 18T mới (X[−3,2])
+    box(10, 8, 22, (S.ratchetX[0] + S.ratchetX[1]) / 2, 150, L.D[1], lock, 'qa10_m4_mech_lock_bar');
   }
 
   // Góc cần lắc: hướng +Y cục bộ quay tới góc θ (đo từ +Y sang +Z) ⇒ rotation.x = θ

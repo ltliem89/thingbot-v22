@@ -5,8 +5,8 @@ Chưa coupon, chưa bench, chưa cân, chưa mua, chưa in. Giữ KHÓA LEO (Nư
 
 Mã nguồn: `src/domain/m4DualRatioGearbox.ts` (tính toán, bố trí, chặn hai đầu, mô phỏng),
 `src/scene/m4DualGearboxBuilder.ts` (3D), `src/components/M4DualRatioView.tsx` (tab "Hộp số M4 1/8"),
-`tests/m4DualRatio.test.ts`. Trong mô hình toàn xe F1, cụm này ẩn mặc định (`setM4DualVisible(true)` để bật)
-cho tới khi chạy lại bộ kiểm va chạm QA7–QA9 với cụm bật.
+`tests/m4DualRatio.test.ts`, `tests/m4DualInRobot.test.ts`. Trong mô hình toàn xe F1, cụm này ẩn mặc định để giữ
+nguyên các bài kiểm cũ; `setM4DualVisible(true)` bật nó và ẩn các chi tiết của tời 8:1 cũ bị thay thế.
 
 ## 0. Lịch sử chọn tỷ số
 
@@ -25,7 +25,7 @@ cầu. Thêm bánh đảo chiều thì trục ra chỉ quay một chiều. `enum
 ## 2. Cơ cấu chọn số theo chiều quay (cần lắc)
 
 - Bánh **mặt trời 18T thép m0,8** trên trục nối M4 (giữ vị trí gá M4, tâm Y104, Z−50,848).
-- **Cần lắc** xoay đồng trục mặt trời, mang **hành tinh 24T POM** rộng 13. Long đen sóng hãm hành tinh ~10 N·mm
+- **Cần lắc** (má nhôm 1,4 mm) xoay đồng trục mặt trời, mang **hành tinh 24T POM** rộng 12,5. Long đen sóng hãm hành tinh ~10 N·mm
   kéo cần lắc theo chiều quay (7,5 N·mm > 1,5× cản 4 N·mm).
 - Chiều DUỖI: cần lắc sang **nhánh A**. Chiều NÂNG: sang **nhánh B**. Góc lắc **52,1°**, chuyển số ~0,2 s.
   Giữa hành trình hành tinh hở cả hai nhánh **2,33 mm**.
@@ -40,9 +40,10 @@ cầu. Thêm bánh đảo chiều thì trục ra chỉ quay một chiều. `enum
 Tâm trục (mặt Y–Z, giải số trong code): M4 (104,00; −50,85) · trục A (99,79; −84,05) · trục B (140,71; −75,54) ·
 tang (126,00; −96,00). Khoảng cách tâm 16,8 / 16,8 / 27,6 / 28,8 / 25,2 mm. Đường kính đỉnh lớn nhất Ø39,6.
 
-Xếp lớp dọc trục X (mm): má cần lắc [41,5; 43] · L1a [35; 41] mặt trời + A1 · L1b [28; 34] B1 ·
-hành tinh [28; 41] · tấm giữa [25; 27] · L2 [18; 24] A2 + tang 36T · L3 [8; 16] B2 + tang 64T ·
-tấm trong [4; 7] · cóc 18T [−3; 2]. Ổ ngoài trục A, B trên gối `f1_m4_post_left` X[45; 51].
+Xếp lớp dọc trục X (mm): má cần lắc [41; 42,4] · L1a [34,5; 40,5] mặt trời + A1 · L1b [28; 34] B1 ·
+hành tinh [28; 40,5] · tấm giữa [25; 27] · L2 [18; 24] A2 + tang 36T · L3 [8; 16] B2 + tang 64T ·
+tấm trong [4; 7] · cóc 18T [−3; 2] · rãnh L [−28; −15] · rãnh E [−43; −31,5]. Ổ ngoài trục A, B trên gối
+`f1_m4_post_left` X[45; 51].
 26/26 khe va chạm và dọc trục đạt (đo trên vòng tròn đỉnh răng).
 
 ## 3. Tang hai bậc dây liên tục (bỏ lò xo trợ duỗi)
@@ -51,7 +52,8 @@ tấm trong [4; 7] · cóc 18T [−3; 2]. Ổ ngoài trục A, B trên gối `f1
   **r_L = 2·r_E**: duỗi v ⇒ E cuốn v, L nhả 2v; nâng u ⇒ L cuốn 2u, E nhả u. Hai dây luôn căng.
 - Dây E: rãnh E → khuyên dẫn POM → puly 625ZZ đỉnh ống ngoài → neo chân ống trong. Motor kéo ống trong lên.
 - **Bỏ lò xo trợ duỗi QA5 6,8 N**, nếu giữ thì tang bị kéo ngược và cần lắc bật khỏi nhánh A.
-- Dây Ø1,2: mỗi rãnh cần 10,5 mm (L rộng 16, E rộng 11,5). Dây Ø1,5 cần rãnh E ~13,2 mm, lõi E r6,125.
+- Dây Ø1,2: mỗi rãnh cần 10,5 mm (L rộng 13, E rộng 11,5). Vành rãnh E chỉ cao 3,5 mm để hở mặt bích neo chết.
+  Dây Ø1,5 cần rãnh ~13,2 mm và lõi E r6,125.
 
 ## 4. Chặn hai đầu hành trình
 
@@ -109,11 +111,24 @@ móc vượt xà, khi công tắc đỉnh cắt, hoặc quá giờ. 4. S5 thả 
 Mất điện khi duỗi: lẫy tự ăn răng, cột ngừng, ống trong có thể tụt về (xe còn trên sàn). Khi nâng hoặc treo:
 lẫy kép bắt, tụt ≤ 1,2 mm.
 
-## 8. Việc còn lại trước khi mua/in
+## 8. Gắn vào toàn xe F1 (đã kiểm 02/01/2027)
+
+Khi bật QA10, mô hình ẩn các chi tiết bị thay thế: 4 bánh răng 8:1, tang R15 và trục tang dài, trục giữa, cóc + lẫy
+X=18, thanh khóa cơ X=18, thanh giằng đỉnh Y149 (cắt qua bánh 45T) và liên kết S5 cũ. Thêm vào:
+- thanh giằng đỉnh nâng lên Y[163; 171], Z −56, với 2 trụ nối trên đỉnh gối;
+- thanh khóa cơ dời về trên cóc mới;
+- liên kết nhả lẫy S5 đi vòng trên bánh 45T (Y165), xuống cạnh tấm trong (X5), tay quay ngang tới lẫy.
+
+`tests/m4DualInRobot.test.ts`: 13 đường dây QA6 cách mọi khối QA10 ≥ 1 mm; liên kết S5 mới và thanh giằng cách
+≥ 0,5 mm; không va chạm hộp bao nào ngoài chỗ lắp chủ đích (trục vào gối/ổ, đầu liên kết vào tay S5).
+Hình tấm giữa/tấm trong là thanh nối tâm ổ rộng 14 mm, cần vẽ CAD thật.
+
+## 9. Việc còn lại trước khi mua/in
 
 - Hỏi BTC: diode nối tiếp M4 có được tính là mạch thêm không; loại cảm biến nào được vào cổng ThingBot.
 - Bench TT 1:90: mô-men khả dụng, mô-men kẹt, rpm có tải, thời gian trôi sau khi ngắt.
 - Coupon: lực kéo cột khi duỗi (≤ 3,25 N để giữ SF2 ở 1:1); cần lắc chuyển số 50 lần mỗi chiều; cặp m0,6 20/64
   chạy tải SF2; công tắc đỉnh/đáy cắt đúng 30/30 lần, trôi ≤ 6 mm.
 - Dời cóc 18T sang X[−3; 2]: tay cam S5 và thanh khóa cơ phải dời theo (chưa sửa trong mô hình cũ).
-- Chạy lại toàn bộ bài kiểm 3D (cần cài gói của dự án) với `setM4DualVisible(true)`.
+- Vẽ CAD thật cho tấm giữa, tấm trong, cam S5 và tay quay lẫy ở vị trí cóc mới; kiểm lại hành trình cam.
+- Đặt QA10 làm mặc định của mô hình toàn xe sau khi chủ xe duyệt, rồi cập nhật các bài kiểm QA5–QA9 theo.

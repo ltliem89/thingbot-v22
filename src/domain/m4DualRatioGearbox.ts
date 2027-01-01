@@ -49,9 +49,9 @@ export const M4_DUAL_SPEC = {
   drumYZ: [126.0, -96.0] as [number, number],
   pressureAngleDeg: 20,
   gears: {
-    sun: { id: 'SUN18', label: 'Mặt trời 18T thép (trục M4)', teeth: 18, module: 0.8, faceWidthMm: 6, material: 'STEEL', layerX: [35, 41] },
-    planet: { id: 'PL24', label: 'Hành tinh 24T POM (trên cần lắc, rộng 13)', teeth: 24, module: 0.8, faceWidthMm: 13, material: 'POM', layerX: [28, 41] },
-    a1: { id: 'A1_18', label: 'Nhánh A · 18T POM (ăn hành tinh)', teeth: 18, module: 0.8, faceWidthMm: 6, material: 'POM', layerX: [35, 41] },
+    sun: { id: 'SUN18', label: 'Mặt trời 18T thép (trục M4)', teeth: 18, module: 0.8, faceWidthMm: 6, material: 'STEEL', layerX: [34.5, 40.5] },
+    planet: { id: 'PL24', label: 'Hành tinh 24T POM (trên cần lắc, rộng 12,5)', teeth: 24, module: 0.8, faceWidthMm: 12.5, material: 'POM', layerX: [28, 40.5] },
+    a1: { id: 'A1_18', label: 'Nhánh A · 18T POM (ăn hành tinh)', teeth: 18, module: 0.8, faceWidthMm: 6, material: 'POM', layerX: [34.5, 40.5] },
     a2: { id: 'A2_36', label: 'Nhánh A · 36T POM (liền A1)', teeth: 36, module: 0.8, faceWidthMm: 6, material: 'POM', layerX: [18, 24] },
     gDA: { id: 'GDA36', label: 'Tang · 36T POM (nhánh A)', teeth: 36, module: 0.8, faceWidthMm: 6, material: 'POM', layerX: [18, 24] },
     b1: { id: 'B1_45', label: 'Nhánh B · 45T POM (ăn hành tinh)', teeth: 45, module: 0.8, faceWidthMm: 6, material: 'POM', layerX: [28, 34] },
@@ -70,8 +70,11 @@ export const M4_DUAL_SPEC = {
   cableDiaMm: 1.2,
   liftSpoolCoreR: 13.0,
   extendSpoolCoreR: 6.2,
-  liftSpoolX: [-31, -15] as [number, number],
-  extendSpoolX: [-44.5, -33] as [number, number],
+  liftSpoolX: [-28, -15] as [number, number],
+  extendSpoolX: [-43, -31.5] as [number, number],
+  /** Vành tang cao hơn lõi (mm): rãnh L 5; rãnh E 3,5 để hở mặt bích neo chết X≈−43,75 */
+  liftFlangeExtraR: 5,
+  extendFlangeExtraR: 3.5,
   cablePitchFactor: 1.1,
   deadTurns: 2,
   // --- Cóc/lẫy giữ nguyên, dời mặt phẳng để nhường lớp B ---
@@ -80,7 +83,10 @@ export const M4_DUAL_SPEC = {
   /** Tấm giữa (ổ trục A, B) và tấm trong (ổ trục B); ổ ngoài nằm trên gối f1_m4_post_left X[45,51] */
   midPlateX: [25, 27] as [number, number],
   innerPlateX: [4, 7] as [number, number],
-  armCheekX: [41.5, 43] as [number, number],
+  armCheekX: [41, 42.4] as [number, number], // nhôm 1,4 mm; vòng chặn ổ M4 bắt đầu X=42,5
+  /** Thanh giằng đỉnh gối tời nâng cao (đỉnh răng B1 ≤ Y159,5) */
+  raisedBridgeY: 167,
+  raisedBridgeZ: -56,
   shaftAX: [17.5, 48] as [number, number],
   shaftBX: [4, 48] as [number, number],
   drumShaftX: [-50, 24.5] as [number, number],
@@ -324,7 +330,7 @@ export function checkM4DualLayout(layout: M4DualLayout = solveM4DualLayout()): M
   // Khi ăn khớp A, hành tinh phải hở B1 và ngược lại
   push('atA_vs_B1', 'Ăn khớp A: hành tinh hở B1', dist(layout.planetAtA, B) - (tipR(G.planet) + tipR(G.b1)));
   push('atB_vs_A1', 'Ăn khớp B: hành tinh hở A1', dist(layout.planetAtB, A) - (tipR(G.planet) + tipR(G.a1)));
-  // Lớp L1a [35,41]: mặt trời, A1, (trục B)
+  // Lớp L1a [34.5,40.5]: mặt trời, A1, (trục B)
   push('L1a_sun_A1', 'L1a: mặt trời ↔ A1', dist(O, A) - (tipR(G.sun) + tipR(G.a1)));
   push('L1a_A1_Bshaft', 'L1a: A1 ↔ trục B', dist(A, B) - (tipR(G.a1) + S.shaftHubR));
   // Lớp L1b [28,34]: B1, trục A, trục M4
