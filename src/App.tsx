@@ -13,7 +13,7 @@ type TabId = 'f1' | 'studio' | 'm4' | 'v22' | 'audit' | 'calc' | 'prod';
 const NAV_TABS: { id: TabId; label: string }[] = [
   { id: 'f1', label: 'F1 · 9 bóng' },
   { id: 'studio', label: '3D Studio' },
-  { id: 'm4', label: 'Hộp số M4 4/11' },
+  { id: 'm4', label: 'Hộp số M4 1/8' },
   { id: 'v22', label: 'V22 · T00–T11' },
   { id: 'audit', label: 'Lỗi P0–P2' },
   { id: 'calc', label: 'GT2 & W08' },

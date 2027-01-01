@@ -141,7 +141,7 @@ export interface F1FullRobotHandle {
   qa6RouteGroups: Record<Qa6WireRouteId, THREE.Group>;
   /** Bật/tắt chế độ hình học QA5 Đu xà (giữ nguyên bản M4 cũ khi tắt) */
   setQa5Visible: (enabled: boolean, barSection?: Qa5BarSectionId) => void;
-  /** QA10 · Hộp số M4 hai tỷ số (duỗi 4:1 / nâng 11:1), ẩn mặc định để giữ nguyên các bài kiểm cũ */
+  /** QA10 · Hộp số M4 hai tỷ số (duỗi 1:1 / nâng 8:1), ẩn mặc định để giữ nguyên các bài kiểm cũ */
   m4DualGearbox: M4DualGearboxHandle;
   /** Bật hộp số hai tỷ số: ẩn 4 bánh răng 8:1 cũ + cóc X=18, hiện cụm QA10 */
   setM4DualVisible: (enabled: boolean) => void;

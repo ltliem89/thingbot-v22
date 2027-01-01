@@ -1,4 +1,4 @@
-# QA10 · Hộp số M4 4/11 và kiểm tra tổng thể mô phỏng (01/01/2027)
+# QA10 · Hộp số M4 1/8, chặn hai đầu hành trình và kiểm tra tổng thể mô phỏng (01–02/01/2027)
 
 Nhánh `claude/hop-so-leo-4-nang-11-ha3u9x`, gốc `main` @ 85d8386. SIM_UNCALIBRATED, chưa thay đổi bản mặc định
 của các bài kiểm 3D cũ. Không sửa `SHA256SUMS.txt`, `public/repo/model.json` và các tệp có trong SHA256SUMS.
@@ -7,16 +7,21 @@ của các bài kiểm 3D cũ. Không sửa `SHA256SUMS.txt`, `public/repo/model
 
 | Phần | Tệp |
 |---|---|
-| Tính toán, bố trí bánh răng giải số, kiểm va chạm, tự ép ăn khớp, dây liên tục, mô-men/tốc độ/răng/cóc, khối lượng Δ, chứng minh 2 ổ một chiều không làm được, trình tự firmware, mất điện, mô phỏng một lượt leo | `src/domain/m4DualRatioGearbox.ts` |
+| Tính toán, bố trí bánh răng giải số, kiểm va chạm, tự ép ăn khớp, dây liên tục, mô-men/tốc độ/răng/cóc, khối lượng Δ, chứng minh 2 ổ một chiều không làm được, chặn hai đầu hành trình (2 phương án), trình tự firmware, mất điện, mô phỏng một lượt leo | `src/domain/m4DualRatioGearbox.ts` |
 | Mô hình 3D hộp số (mặt trời, cần lắc + hành tinh, 2 trục bậc, tang hai bậc, cóc + 2 lẫy, tấm) | `src/scene/m4DualGearboxBuilder.ts` |
 | Gắn vào toàn xe F1, ẩn mặc định; `setM4DualVisible(true)` ẩn 4 bánh 8:1 cũ + cóc X=18 | `src/scene/buildF1FullRobot.ts` |
-| Tab mới "Hộp số M4 4/11": 3D (chỉ hộp số hoặc trong toàn xe), mặt phẳng bánh răng, chạy lượt leo, bảng kiểm | `src/components/M4DualRatioView.tsx`, `src/App.tsx` |
-| 9 nhóm kiểm tự động (tỷ số, bố trí, ăn khớp, dây, mô-men, lò xo, ổ một chiều, mô phỏng, báo cáo) | `tests/m4DualRatio.test.ts` |
+| Tab mới "Hộp số M4 1/8": 3D (chỉ hộp số hoặc trong toàn xe), mặt phẳng bánh răng, chạy lượt leo, bảng kiểm | `src/components/M4DualRatioView.tsx`, `src/App.tsx` |
+| 10 nhóm kiểm tự động (tỷ số, bố trí, ăn khớp, dây, mô-men, lò xo, ổ một chiều, mô phỏng, báo cáo, chặn hai đầu) | `tests/m4DualRatio.test.ts` |
 | Lệnh `npm test` chạy mọi `tests/*.test.ts` | `tests/runAll.mjs`, `package.json` |
-| Tài liệu thiết kế, BOM, ghi chú cụm leo | `robot-that/docs/HOP-SO-M4-4-11.md`, `robot-that/bom/BOM-MUA-VN.md` (mục 2b), `robot-that/docs/SUA-CO-LEO.md`, `robot-that/README.md` |
+| Tài liệu thiết kế, BOM, ghi chú cụm leo | `robot-that/docs/HOP-SO-M4-1-8.md`, `robot-that/bom/BOM-MUA-VN.md` (mục 2b), `robot-that/docs/SUA-CO-LEO.md`, `robot-that/README.md` |
 
-Kết quả chính (2,434 kg, 90 rpm, 254 mm): duỗi 4,000:1 dự trữ 8,4×, 15,9 s; nâng 11,000:1 dự trữ 3,1×
-(đạt SF2 trên tải động), 43,6 s; cả lượt ≈ 59,9 s; khối lượng +71,3 g so với tời 8:1 (B). 16/16 mục kiểm QA10 đạt trên giấy.
+Bản đầu (01/01) là 4/11: cơ cấu 28,8 s ở 90 rpm, vượt ngân sách leo 35 s khi cộng chạy tới xà. Chủ xe chốt
+**duỗi 1:1, nâng 8:1** và **chặn hai đầu hành trình** (cữ đệm + công tắc NC nối tiếp M4 kèm diode, chờ BTC;
+dự phòng công tắc/cảm biến vào cổng ThingBot).
+
+Kết quả chính (2,434 kg, 90 rpm): duỗi 220 mm trong 4,3 s (dư lực 2,1×, sát SF2); hạ móc 33 mm + nâng xe
+50 mm trong 10,4 s (dư lực 2,25×); cả lượt cơ cấu ≈ 15,5 s (19,8 s ở 70 rpm); trôi sau công tắc ≤ 3,9 mm
+trong khe 6 mm; khối lượng +71,7 g so với tời 8:1 (B). 19/19 mục kiểm QA10 đạt trên giấy.
 
 ## 2. Kiểm tra tổng thể đã chạy được trong phiên này
 

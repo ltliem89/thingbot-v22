@@ -1,15 +1,17 @@
 /**
  * M4 · HỘP SỐ HAI TỶ SỐ CHỌN THEO CHIỀU QUAY (QA10 · 01/01/2027)
  *
- * Yêu cầu chủ xe: M4 quay một chiều để DUỖI CỘT (móc leo lên xà) với tỷ số hộp 4:1,
- * đảo chiều để NÂNG XE với tỷ số hộp 11:1. Cáp nâng vẫn là hệ lợi lực 2:1 thật.
+ * Yêu cầu chủ xe (chốt 01/01/2027, thay bản 4/11 chậm): M4 quay một chiều để DUỖI CỘT (móc leo lên xà)
+ * với tỷ số hộp 1:1, đảo chiều để NÂNG XE với tỷ số hộp 8:1. Cáp nâng vẫn là hệ lợi lực 2:1 thật.
+ * Chặn hai đầu hành trình: cữ cứng có đệm + công tắc hành trình nối tiếp M4 kèm diode (chờ BTC),
+ * dự phòng công tắc/cảm biến vào cổng cảm biến ThingBot để code cắt M4 (xem computeM4EndStops).
  *
  * Cơ cấu chọn (thuần cơ khí, không thêm servo):
  *   - Bánh răng mặt trời 18T (thép, m0.8) trên trục nối M4.
  *   - Cần lắc (swing arm) xoay đồng trục với bánh mặt trời, mang bánh hành tinh 24T POM.
  *     Hành tinh có long đen hãm ma sát nhẹ nên cần lắc bị kéo theo CHIỀU QUAY của bánh mặt trời:
- *       · M4 chiều DUỖI  → cần lắc sang nhánh A → 18→36 × 18→36 = 4,000:1
- *       · M4 chiều NÂNG  → cần lắc sang nhánh B → 18→54 × 18→66(m0.6) = 11,000:1
+ *       · M4 chiều DUỖI  → cần lắc sang nhánh A → 18→24→18 × 36→36 = 1,000:1
+ *       · M4 chiều NÂNG  → cần lắc sang nhánh B → 18→24→45 × 20→64(m0.6) = 8,000:1
  *   - Hai nhánh cùng số cặp ăn khớp (3 cặp) nên tang ĐẢO CHIỀU theo M4 (tang quay được cả hai chiều).
  *   - Tang hai bậc dây liên tục: rãnh L (dây nâng 2:1, r_eff 13,6) và rãnh E (dây duỗi 1:1, r_eff 6,8),
  *     quấn ngược chiều nhau, r_L = 2·r_E nên hai dây luôn căng, không chùng, ở cả hai pha.
@@ -49,12 +51,12 @@ export const M4_DUAL_SPEC = {
   gears: {
     sun: { id: 'SUN18', label: 'Mặt trời 18T thép (trục M4)', teeth: 18, module: 0.8, faceWidthMm: 6, material: 'STEEL', layerX: [35, 41] },
     planet: { id: 'PL24', label: 'Hành tinh 24T POM (trên cần lắc, rộng 13)', teeth: 24, module: 0.8, faceWidthMm: 13, material: 'POM', layerX: [28, 41] },
-    a1: { id: 'A1_36', label: 'Nhánh A · 36T POM (ăn hành tinh)', teeth: 36, module: 0.8, faceWidthMm: 6, material: 'POM', layerX: [35, 41] },
-    a2: { id: 'A2_18', label: 'Nhánh A · 18T thép (liền A1)', teeth: 18, module: 0.8, faceWidthMm: 6, material: 'STEEL', layerX: [18, 24] },
+    a1: { id: 'A1_18', label: 'Nhánh A · 18T POM (ăn hành tinh)', teeth: 18, module: 0.8, faceWidthMm: 6, material: 'POM', layerX: [35, 41] },
+    a2: { id: 'A2_36', label: 'Nhánh A · 36T POM (liền A1)', teeth: 36, module: 0.8, faceWidthMm: 6, material: 'POM', layerX: [18, 24] },
     gDA: { id: 'GDA36', label: 'Tang · 36T POM (nhánh A)', teeth: 36, module: 0.8, faceWidthMm: 6, material: 'POM', layerX: [18, 24] },
-    b1: { id: 'B1_54', label: 'Nhánh B · 54T POM (ăn hành tinh)', teeth: 54, module: 0.8, faceWidthMm: 6, material: 'POM', layerX: [28, 34] },
-    b2: { id: 'B2_18', label: 'Nhánh B · 18T thép m0.6 (liền B1)', teeth: 18, module: 0.6, faceWidthMm: 6, material: 'STEEL', layerX: [9, 15] },
-    gDB: { id: 'GDB66', label: 'Tang · 66T POM m0.6 rộng 8 (nhánh B)', teeth: 66, module: 0.6, faceWidthMm: 8, material: 'POM', layerX: [8, 16] },
+    b1: { id: 'B1_45', label: 'Nhánh B · 45T POM (ăn hành tinh)', teeth: 45, module: 0.8, faceWidthMm: 6, material: 'POM', layerX: [28, 34] },
+    b2: { id: 'B2_20', label: 'Nhánh B · 20T thép m0.6 (liền B1)', teeth: 20, module: 0.6, faceWidthMm: 6, material: 'STEEL', layerX: [9, 15] },
+    gDB: { id: 'GDB64', label: 'Tang · 64T POM m0.6 rộng 8 (nhánh B)', teeth: 64, module: 0.6, faceWidthMm: 8, material: 'POM', layerX: [8, 16] },
   } as { sun: M4DualGear; planet: M4DualGear; a1: M4DualGear; a2: M4DualGear; gDA: M4DualGear; b1: M4DualGear; b2: M4DualGear; gDB: M4DualGear },
   /** Góc tiến (lead) của tâm nhánh so với hướng kính tại vị trí cần lắc ăn khớp — bảo đảm tự ép vào ăn khớp */
   leadAngleDegA: 10,
@@ -102,13 +104,27 @@ export const M4_DUAL_SPEC = {
   requiredSafetyFactor: 2.0,
   allowBendingMPa: { STEEL: 150, POM: 20 } as Record<GearMaterial, number>,
   s5PawlDropSec: 0.3,
+  /** Tỷ số chủ xe chốt */
+  targetRatioExtend: 1,
+  targetRatioLift: 8,
 };
 
 export interface M4DualInputs {
   robotMassKg: number;
   motorRpmExtend: number;
   motorRpmLift: number;
+  /** Hành trình cột tối đa (định cỡ rãnh tang) */
   strokeMm: number;
+  /** Duỗi từ thu gọn tới khi móc vượt trên xà (QA5: 187 + 15 + 18 với xà vuông 30) */
+  extendToBarMm: number;
+  /** Móc hạ xuống tựa xà (chiều nâng, xe còn trên sàn) */
+  hookSettleMm: number;
+  /** Nâng xe tới khi mọi phần hở sàn (đích QA5 50 mm; phiên E: ≥20 mm) */
+  liftClearanceMm: number;
+  /** Đoạn chạy chậm cuối khi duỗi (sau công tắc báo trước) */
+  slowZoneMm: number;
+  /** Hệ số tốc độ trong đoạn chậm (PWM giảm) */
+  slowZoneFactor: number;
   accelMS2: number;
   availableTorqueNm: number;
   meshEfficiency: number;
@@ -122,6 +138,11 @@ export const DEFAULT_M4_DUAL_INPUTS: M4DualInputs = {
   motorRpmExtend: 90,
   motorRpmLift: 90,
   strokeMm: 254,
+  extendToBarMm: 220,
+  hookSettleMm: 33,
+  liftClearanceMm: 50,
+  slowZoneMm: 25,
+  slowZoneFactor: 0.3,
   accelMS2: 0.5,
   availableTorqueNm: M4_DUAL_SPEC.ttAvailableTorqueNm,
   meshEfficiency: M4_DUAL_SPEC.meshEfficiency,
@@ -392,7 +413,7 @@ export interface OneWayOption {
  * và chỉ đẩy trục theo chiều d_i, nên nhánh giữ tải phải có d_i = +1.
  * Trục chạy theo nhánh có d = +1 mà mọi ổ khác đều ở trạng thái tự do.
  */
-export function enumerateParallelOneWayOptions(iA = 4, iB = 11): OneWayOption[] {
+export function enumerateParallelOneWayOptions(iA = M4_DUAL_SPEC.targetRatioExtend, iB = M4_DUAL_SPEC.targetRatioLift): OneWayOption[] {
   const res: OneWayOption[] = [];
   const signs: (1 | -1)[] = [1, -1];
   const solve = (gA: number, gB: number, dA: number, dB: number): number | null => {
@@ -467,8 +488,8 @@ export function selectM4DualPath(dir: M4MotorDir): M4DualSelectorState {
     pawls: dir === 'DUOI' ? 'NHẤC (S5)' : 'ĂN RĂNG',
     note:
       dir === 'DUOI'
-        ? 'Mặt trời quay −θ kéo cần lắc sang A (4:1). Dây E kéo ống trong lên, dây L nhả đúng 2× hành trình.'
-        : 'Mặt trời quay +θ kéo cần lắc sang B (11:1). Dây L cuốn 2:1 nâng xe, dây E nhả đúng bằng độ co cột; cóc kêu tách khi cuốn.',
+        ? 'Mặt trời quay −θ kéo cần lắc sang A (1:1). Dây E kéo ống trong lên, dây L nhả đúng 2× hành trình.'
+        : 'Mặt trời quay +θ kéo cần lắc sang B (8:1). Dây L cuốn 2:1 nâng xe, dây E nhả đúng bằng độ co cột; cóc kêu tách khi cuốn.',
   };
 }
 
@@ -568,7 +589,7 @@ export function computeM4DualPerformance(inputs: M4DualInputs = DEFAULT_M4_DUAL_
   const rE = rExtendMm / 1000;
   const availableNet = inputs.availableTorqueNm - eng.sunBrakeLossNm;
 
-  // --- Pha DUỖI (nhánh A, 4:1) ---
+  // --- Pha DUỖI (nhánh A, 1:1) ---
   const springPushN = inputs.keepExtensionSpring ? 6.8 : 0;
   const tensionE = S.extendLoadN + 2 * S.liftCablePreloadN - springPushN; // N trên dây E
   const drumTorqueExtend = (tensionE * rE - S.liftCablePreloadN * rL) / inputs.cableEfficiency;
@@ -592,14 +613,18 @@ export function computeM4DualPerformance(inputs: M4DualInputs = DEFAULT_M4_DUAL_
     passSf: drivingExtend && motorExtendDyn * S.requiredSafetyFactor <= availableNet,
     drumRpm: round(drumRpmExtend, 3),
     speedMmS: round(hookSpeed, 2),
-    timeSec: round(inputs.strokeMm / hookSpeed, 2),
+    timeSec: round(
+      Math.max(0, inputs.extendToBarMm - inputs.slowZoneMm) / hookSpeed +
+        Math.min(inputs.slowZoneMm, inputs.extendToBarMm) / (hookSpeed * inputs.slowZoneFactor),
+      2
+    ),
     drivingLoad: drivingExtend,
     drivingNote: drivingExtend
       ? 'Motor KÉO tải (dây E căng) → cần lắc tự ép vào nhánh A.'
       : 'Lò xo đẩy mạnh hơn tải: tang bị kéo ngược, cần lắc bật khỏi nhánh A → PHẢI bỏ lò xo trợ duỗi.',
   };
 
-  // --- Pha NÂNG (nhánh B, 11:1) — SF2 trên tải động m(g+a) ---
+  // --- Pha NÂNG (nhánh B, 8:1) — SF2 trên tải động m(g+a) ---
   const loadStaticN = inputs.robotMassKg * S.g + S.mastDragN;
   const loadDynN = inputs.robotMassKg * (S.g + inputs.accelMS2) + S.mastDragN;
   const branchStatic = loadStaticN / 2;
@@ -626,18 +651,18 @@ export function computeM4DualPerformance(inputs: M4DualInputs = DEFAULT_M4_DUAL_
     passSf: motorLiftDyn * S.requiredSafetyFactor <= availableNet,
     drumRpm: round(drumRpmLift, 3),
     speedMmS: round(liftSpeed, 2),
-    timeSec: round(inputs.strokeMm / liftSpeed, 2),
+    timeSec: round((inputs.hookSettleMm + inputs.liftClearanceMm) / liftSpeed, 2),
     drivingLoad: true,
     drivingNote: 'Tải xe luôn cản chiều cuốn → motor KÉO tải → cần lắc tự ép vào nhánh B.',
   };
 
-  // Đối chứng: nâng bằng chính nhánh 4:1 (như hộp cũ 4:1, không có 11:1)
-  const motorLiftDynAt4 = drumTorqueLiftDyn / (ratios.A.ratio * effA);
-  const compareAt4 = {
-    motorTorqueDynamicNm: round(motorLiftDynAt4, 5),
-    reserve: round(availableNet / motorLiftDynAt4, 2),
-    passSf: motorLiftDynAt4 * S.requiredSafetyFactor <= availableNet,
-    timeSec: round(inputs.strokeMm / ((((inputs.motorRpmLift / ratios.A.ratio) * 2 * Math.PI) / 60) * rLiftMm / 2), 2),
+  // Đối chứng: nếu nâng bằng chính tỷ số duỗi (một tỷ số cho cả hai pha)
+  const motorLiftDynAtExtend = drumTorqueLiftDyn / (ratios.A.ratio * effA);
+  const compareAtExtendRatio = {
+    ratio: ratios.A.ratio,
+    motorTorqueDynamicNm: round(motorLiftDynAtExtend, 5),
+    reserve: round(availableNet / motorLiftDynAtExtend, 2),
+    passSf: motorLiftDynAtExtend * S.requiredSafetyFactor <= availableNet,
   };
 
   // --- Ứng suất uốn Lewis ở pha nâng (nặng nhất), SF2 trên tải động ---
@@ -689,12 +714,12 @@ export function computeM4DualPerformance(inputs: M4DualInputs = DEFAULT_M4_DUAL_
     engagement: eng,
     extend,
     lift,
-    compareLiftAt4: compareAt4,
+    compareLiftAtExtendRatio: compareAtExtendRatio,
     toothChecks,
     ratchet: { dropMm: round(dropMm, 2), passDrop2mm: dropMm <= 2, pawlLoadStaticN: round(pawlLoadN, 1) },
     spool: { ...spool, pass: spool.liftWidthNeedMm <= spool.liftWidthMm && spool.extendWidthNeedMm <= spool.extendWidthMm },
     shift: { armSwingDeg: layout.armSwingDeg, shiftSec, s5PawlDropSec: S.s5PawlDropSec },
-    cycleSec: round(extend.timeSec + S.s5PawlDropSec + shiftSec + lift.timeSec, 1),
+    cycleSec: round(S.s5PawlDropSec + extend.timeSec + S.s5PawlDropSec + shiftSec + lift.timeSec, 1),
   };
 }
 
@@ -724,6 +749,10 @@ export function computeM4DualMassDelta() {
     { name: 'Rãnh E r6,2 in liền tang (phần thêm)', qty: 1, massEachG: 2.5, totalG: 2.5, source: 'EST' },
     { name: 'Puly E đỉnh ống ngoài (625ZZ + bánh in) + giá', qty: 1, massEachG: 6.0, totalG: 6.0, source: 'EST' },
     { name: 'Khuyên dẫn dây E (POM) + dây E Ø1,2 ~0,75 m', qty: 1, massEachG: 1.0, totalG: 1.0, source: 'EST' },
+    { name: 'Công tắc hành trình mini cần lăn NC (đỉnh, đáy, báo trước)', qty: 3, massEachG: 2.0, totalG: 6.0, source: 'EST' },
+    { name: 'Diode Schottky SS34 + co nhiệt (chỉ phương án nối tiếp, chờ BTC)', qty: 2, massEachG: 0.2, totalG: 0.4, source: 'EST' },
+    { name: 'Đệm TPU cữ cứng đỉnh + đáy cột', qty: 2, massEachG: 1.0, totalG: 2.0, source: 'EST' },
+    { name: 'Dây + đầu nối công tắc về M4/cổng cảm biến', qty: 1, massEachG: 3.0, totalG: 3.0, source: 'EST' },
   ];
   const oldGears: [number, GearMaterial][] = [
     [16, 'STEEL'],
@@ -750,10 +779,10 @@ export function computeM4DualMassDelta() {
 export const M4_DUAL_SEQUENCE: { step: number; title: string; detail: string }[] = [
   { step: 1, title: 'ARM leo', detail: 'Chỉ khi khóa leo mở (Nước PASS, thử tải bệ, ký an toàn). Xe đứng yên dưới xà.' },
   { step: 2, title: 'S5 nhấc 2 lẫy', detail: 'Cam S5 nhấc lẫy khỏi cóc 18T, xác nhận góc S5 ≥ ngưỡng, chờ 300 ms.' },
-  { step: 3, title: 'M4 chiều DUỖI (4:1)', detail: 'Cần lắc tự sang nhánh A. Dây E kéo ống trong lên, dây L nhả 2×. Dừng khi công tắc móc báo chạm xà, hoặc dòng M4 vượt ngưỡng, hoặc quá thời gian.' },
+  { step: 3, title: 'M4 chiều DUỖI (1:1)', detail: 'Cần lắc tự sang nhánh A. Dây E kéo ống trong lên, dây L nhả 2×. Chạm công tắc báo trước (25 mm trước đỉnh) thì giảm PWM còn 30%. Dừng khi móc vượt xà, khi công tắc đỉnh cắt, hoặc quá thời gian.' },
   { step: 4, title: 'S5 thả lẫy', detail: 'Lẫy lò xo ép vào cóc. Từ đây tang chỉ quay được chiều cuốn dây L.' },
-  { step: 5, title: 'M4 đảo chiều NÂNG (11:1)', detail: 'Cần lắc qua vùng trung gian sang nhánh B trong ~0,2 s. Dây L cuốn nâng xe, dây E nhả đúng bằng độ co cột, cóc kêu tách.' },
-  { step: 6, title: 'Dừng & giữ', detail: 'Dừng M4 ở độ cao đạt, lẫy kép giữ tải, tụt ≤ 1,2 mm. Cấm nhả lẫy khi đang treo.' },
+  { step: 5, title: 'M4 đảo chiều NÂNG (8:1)', detail: 'Cần lắc qua vùng trung gian sang nhánh B trong ~0,2 s. Dây L cuốn nâng xe, dây E nhả đúng bằng độ co cột, cóc kêu tách.' },
+  { step: 6, title: 'Dừng & giữ', detail: 'Dừng M4 khi xe hở sàn đủ (đích 50 mm) hoặc khi công tắc đáy cắt, lẫy kép giữ tải, tụt ≤ 1,2 mm. Cấm nhả lẫy khi đang treo.' },
 ];
 
 export const M4_DUAL_POWER_CUT: { phase: string; result: string; safe: boolean }[] = [
@@ -764,11 +793,102 @@ export const M4_DUAL_POWER_CUT: { phase: string; result: string; safe: boolean }
 ];
 
 // =========================================================================
-// 8. MÔ PHỎNG THỜI GIAN MỘT LƯỢT LEO
+// 8. CHẶN HAI ĐẦU HÀNH TRÌNH (chủ xe chốt 01/01/2027)
+//    Lớp 1: cữ cứng có đệm TPU ở cả hai đầu cột (không cần điện, không cần code).
+//    Lớp 2A (ưu tiên, CHỜ BTC): công tắc thường đóng (NC) nối tiếp dây M4 + diode Schottky song song:
+//           công tắc mở thì chỉ cắt đúng chiều đang đi tới đầu đó, chiều ngược vẫn chạy qua diode.
+//    Lớp 2B (dự phòng nếu BTC không cho diode/mạch thêm): cùng công tắc (hoặc cảm biến hành trình)
+//           vào cổng cảm biến ThingBot, code cắt chiều tương ứng.
+//    Lớp 3: công tắc báo trước 25 mm trước đỉnh → code giảm PWM; giới hạn thời gian từng pha.
+// =========================================================================
+export type M4EndStopVariant = 'DIODE_NOI_TIEP' | 'CAM_BIEN_CODE';
+
+export interface M4EndStopResult {
+  variant: M4EndStopVariant;
+  label: string;
+  rulesStatus: string;
+  hardwareIndependentOfCode: boolean;
+  latencySec: number;
+  overrunTopFullSpeedMm: number;
+  overrunTopSlowMm: number;
+  overrunBottomMm: number;
+  switchGapToStopMm: number;
+  passOverrun: boolean;
+}
+
+export const M4_END_STOP_SPEC = {
+  /** Công tắc đỉnh tác động trước cữ cứng (mm hành trình ống trong) */
+  switchGapToStopMm: 6,
+  /** Đệm TPU 95A dày 4, nén tối đa */
+  bumperCompressMm: 2,
+  /** Thời gian trôi của motor + hộp sau khi mất điện (GIẢ ĐỊNH, phải đo) */
+  coastSec: 0.04,
+  /** Vòng lặp firmware đọc cổng cảm biến */
+  firmwareLoopSec: 0.02,
+  /** Mô-men kẹt TT 1:90 (GIẢ ĐỊNH 1,5 kgf·cm, chưa bench) */
+  ttStallTorqueNm: 0.147,
+  /** Cổng coupon neo cáp */
+  anchorTestN: 40,
+  diode: 'Schottky SS34 (3 A, 40 V), rơi áp ~0,4 V chỉ khi công tắc đang mở',
+  switchType: 'Công tắc hành trình mini cần lăn, loại thường đóng (NC) — đứt dây thì M4 dừng chiều đó (an toàn khi hỏng)',
+};
+
+export function computeM4EndStops(inputs: M4DualInputs = DEFAULT_M4_DUAL_INPUTS) {
+  const perf = computeM4DualPerformance(inputs);
+  const E = M4_END_STOP_SPEC;
+  const { rLiftMm, rExtendMm } = spoolEffectiveRadii();
+  const vTop = perf.extend.speedMmS;
+  const vTopSlow = vTop * inputs.slowZoneFactor;
+  // Khi xe đã treo, tốc độ co cột = tốc độ xe lên
+  const vBottom = perf.lift.speedMmS;
+  const mk = (variant: M4EndStopVariant): M4EndStopResult => {
+    const latency = variant === 'DIODE_NOI_TIEP' ? 0 : E.firmwareLoopSec;
+    const t = latency + E.coastSec;
+    const overrunTopFullSpeedMm = round(vTop * t, 2);
+    const overrunTopSlowMm = round(vTopSlow * t, 2);
+    const overrunBottomMm = round(vBottom * t, 2);
+    return {
+      variant,
+      label: variant === 'DIODE_NOI_TIEP' ? 'Công tắc NC nối tiếp M4 + diode (cắt bằng phần cứng)' : 'Công tắc/cảm biến vào cổng ThingBot, code cắt M4',
+      rulesStatus: variant === 'DIODE_NOI_TIEP' ? 'CHỜ BTC: diode có thể bị tính là mạch thêm (luật chỉ 5 món điện)' : 'Dùng cổng cảm biến có sẵn của ThingBot, cần xác nhận loại cảm biến được phép',
+      hardwareIndependentOfCode: variant === 'DIODE_NOI_TIEP',
+      latencySec: latency,
+      overrunTopFullSpeedMm,
+      overrunTopSlowMm,
+      overrunBottomMm,
+      switchGapToStopMm: E.switchGapToStopMm,
+      passOverrun: overrunTopFullSpeedMm <= E.switchGapToStopMm && overrunBottomMm <= E.switchGapToStopMm,
+    };
+  };
+  const effA = perf.extend.gearEfficiency;
+  const effB = perf.lift.gearEfficiency;
+  // Nếu mọi lớp điện đều hỏng và M4 kẹt ở cữ cứng: lực trên dây
+  const stallTopCableN = round((E.ttStallTorqueNm * perf.ratios.A.ratio * effA) / (rExtendMm / 1000), 1);
+  const stallBottomBranchN = round((E.ttStallTorqueNm * perf.ratios.B.ratio * effB) / (rLiftMm / 1000), 1);
+  return {
+    spec: E,
+    variants: [mk('DIODE_NOI_TIEP'), mk('CAM_BIEN_CODE')],
+    stallTopCableN,
+    stallTopPass: stallTopCableN <= E.anchorTestN,
+    stallBottomBranchN,
+    stallBottomPass: stallBottomBranchN <= E.anchorTestN,
+    slowZoneMm: inputs.slowZoneMm,
+    topSpeedMmS: round(vTop, 2),
+    topSlowSpeedMmS: round(vTopSlow, 2),
+    notes: [
+      `Kẹt ở đỉnh (duỗi 1:1) nếu mọi lớp điện hỏng: dây E kéo ~${stallTopCableN} N, dưới mức thử neo ${E.anchorTestN} N.`,
+      `Kẹt ở đáy (nâng 8:1) nếu không có công tắc đáy: mỗi nhánh dây L ~${stallBottomBranchN} N, vượt mức thử neo ${E.anchorTestN} N → công tắc đáy là bắt buộc.`,
+      'Đầu đáy (cột co hết khi xe lên cao nhất) là chỗ nguy hiểm hơn đầu đỉnh vì tỷ số 8:1 nhân lực kẹt.',
+    ],
+  };
+}
+
+// =========================================================================
+// 9. MÔ PHỎNG THỜI GIAN MỘT LƯỢT LEO
 // =========================================================================
 export interface M4DualSimFrame {
   t: number;
-  phase: 'S5_NHAC' | 'DUOI' | 'S5_THA' | 'CHUYEN_SO' | 'NANG' | 'GIU';
+  phase: 'S5_NHAC' | 'DUOI' | 'DUOI_CHAM' | 'S5_THA' | 'CHUYEN_SO' | 'HA_MOC' | 'NANG' | 'GIU';
   motorDir: M4MotorDir;
   armAngleDeg: number;
   engagedPath: M4DualPathId | null;
@@ -792,45 +912,50 @@ export function simulateM4DualClimb(inputs: M4DualInputs = DEFAULT_M4_DUAL_INPUT
   let rise = 0;
   const push = (phase: M4DualSimFrame['phase'], motorDir: M4MotorDir, engaged: M4DualPathId | null, pawls: boolean) =>
     frames.push({ t: round(t, 3), phase, motorDir, armAngleDeg: round(arm, 2), engagedPath: engaged, drumAngleDeg: round(drum, 2), extensionMm: round(ext, 2), robotRiseMm: round(rise, 2), pawlsEngaged: pawls });
-
-  const armRate = (perf.layout.armSwingDeg / Math.max(1e-6, perf.shift.shiftSec));
+  const armRate = perf.layout.armSwingDeg / Math.max(1e-6, perf.shift.shiftSec);
+  const wait = (sec: number, phase: M4DualSimFrame['phase'], pawls: boolean) => {
+    for (let k = 0; k < Math.round(sec / dt); k++) {
+      push(phase, 'DUNG', null, pawls);
+      t += dt;
+    }
+  };
   // 1. S5 nhấc lẫy
-  for (let k = 0; k < Math.round(M4_DUAL_SPEC.s5PawlDropSec / dt); k++) {
-    push('S5_NHAC', 'DUNG', null, true);
-    t += dt;
-  }
-  // 2. Duỗi: cần lắc về A trước rồi tang mới quay
+  wait(M4_DUAL_SPEC.s5PawlDropSec, 'S5_NHAC', true);
+  // 2. Duỗi: cần lắc về A trước rồi tang mới quay; 25 mm cuối chạy chậm
   const drumRateExt = (perf.extend.drumRpm * 360) / 60;
-  while (ext < inputs.strokeMm) {
+  const slowStart = inputs.extendToBarMm - inputs.slowZoneMm;
+  while (ext < inputs.extendToBarMm) {
     if (arm > armA + 1e-6) {
       arm = Math.max(armA, arm - armRate * dt);
       push('DUOI', 'DUOI', null, false);
     } else {
-      drum += drumRateExt * dt;
-      ext = Math.min(inputs.strokeMm, ((drum * DEG) * rExtendMm));
-      push('DUOI', 'DUOI', 'A', false);
+      const slow = ext >= slowStart;
+      drum += drumRateExt * (slow ? inputs.slowZoneFactor : 1) * dt;
+      ext = Math.min(inputs.extendToBarMm, drum * DEG * rExtendMm);
+      push(slow ? 'DUOI_CHAM' : 'DUOI', 'DUOI', 'A', false);
     }
     t += dt;
   }
   // 3. S5 thả lẫy
-  for (let k = 0; k < Math.round(M4_DUAL_SPEC.s5PawlDropSec / dt); k++) {
-    push('S5_THA', 'DUNG', null, true);
-    t += dt;
-  }
+  wait(M4_DUAL_SPEC.s5PawlDropSec, 'S5_THA', true);
   // 4. Chuyển số A → B
   while (arm < armB - 1e-6) {
     arm = Math.min(armB, arm + armRate * dt);
     push('CHUYEN_SO', 'NANG', null, true);
     t += dt;
   }
-  // 5. Nâng: tang quay ngược, dây L cuốn 2u, ống co lại u
+  // 5. Hạ móc tựa xà rồi nâng xe: tang quay ngược, dây L cuốn 2u, ống co lại u
   const drum0 = drum;
+  const ext0 = ext;
   const drumRateLift = (perf.lift.drumRpm * 360) / 60;
-  while (rise < inputs.strokeMm) {
+  const target = inputs.hookSettleMm + inputs.liftClearanceMm;
+  let travel = 0;
+  while (travel < target) {
     drum -= drumRateLift * dt;
-    rise = Math.min(inputs.strokeMm, (((drum0 - drum) * DEG) * rLiftMm) / 2);
-    ext = inputs.strokeMm - rise;
-    push('NANG', 'NANG', 'B', true);
+    travel = Math.min(target, ((drum0 - drum) * DEG * rLiftMm) / 2);
+    ext = ext0 - travel;
+    rise = Math.max(0, travel - inputs.hookSettleMm);
+    push(travel <= inputs.hookSettleMm ? 'HA_MOC' : 'NANG', 'NANG', 'B', true);
     t += dt;
   }
   push('GIU', 'DUNG', null, true);
@@ -838,7 +963,7 @@ export function simulateM4DualClimb(inputs: M4DualInputs = DEFAULT_M4_DUAL_INPUT
 }
 
 // =========================================================================
-// 9. BÁO CÁO TỔNG
+// 10. BÁO CÁO TỔNG
 // =========================================================================
 export interface M4DualCheckRow {
   id: string;
@@ -847,18 +972,25 @@ export interface M4DualCheckRow {
   pass: boolean;
 }
 
+/** Ngân sách đội: 35 s từ lúc rời bóng tới khi khóa tải, gồm chạy tới xà (ước ~10 s, chưa đo) */
+export const M4_CLIMB_BUDGET = { totalSec: 35, approachSecEstimate: 10 };
+
 export function computeM4DualReport(inputs: M4DualInputs = DEFAULT_M4_DUAL_INPUTS) {
   const perf = computeM4DualPerformance(inputs);
   const clearances = checkM4DualLayout(perf.layout);
   const stringCheck = checkContinuousString();
   const oneWay = enumerateParallelOneWayOptions();
   const mass = computeM4DualMassDelta();
+  const endStops = computeM4EndStops(inputs);
   const sel = { DUOI: selectM4DualPath('DUOI'), NANG: selectM4DualPath('NANG'), DUNG: selectM4DualPath('DUNG') };
   const cdOk = perf.layout.centerDistances.every((c) => Math.abs(c.actual - c.target) < 0.01);
+  const S = M4_DUAL_SPEC;
+  const budgetMechSec = M4_CLIMB_BUDGET.totalSec - M4_CLIMB_BUDGET.approachSecEstimate;
+  const slowRpmCycle = computeM4DualPerformance({ ...inputs, motorRpmExtend: 70, motorRpmLift: 70 }).cycleSec;
 
   const checks: M4DualCheckRow[] = [
-    { id: 'ratioA', label: 'Tỷ số duỗi (nhánh A)', value: `${perf.ratios.A.ratio.toFixed(3)}:1`, pass: perf.ratios.A.ratio === 4 },
-    { id: 'ratioB', label: 'Tỷ số nâng (nhánh B)', value: `${perf.ratios.B.ratio.toFixed(3)}:1`, pass: perf.ratios.B.ratio === 11 },
+    { id: 'ratioA', label: 'Tỷ số duỗi (nhánh A)', value: `${perf.ratios.A.ratio.toFixed(3)}:1`, pass: perf.ratios.A.ratio === S.targetRatioExtend },
+    { id: 'ratioB', label: 'Tỷ số nâng (nhánh B)', value: `${perf.ratios.B.ratio.toFixed(3)}:1`, pass: perf.ratios.B.ratio === S.targetRatioLift },
     { id: 'reverse', label: 'Tang đảo chiều theo M4 (cùng số cặp ăn khớp)', value: `${perf.ratios.A.meshCount}/${perf.ratios.B.meshCount} cặp`, pass: perf.ratios.A.drumSenseVsSun === perf.ratios.B.drumSenseVsSun && sel.DUOI.drumSense !== sel.NANG.drumSense },
     { id: 'centers', label: 'Khoảng cách tâm đúng (5 cặp)', value: cdOk ? 'sai lệch < 0,01 mm' : 'LỆCH', pass: cdOk },
     { id: 'clear', label: 'Khe va chạm & dọc trục', value: `${clearances.filter((c) => c.pass).length}/${clearances.length} đạt, nhỏ nhất ${Math.min(...clearances.map((c) => c.clearanceMm)).toFixed(2)} mm`, pass: clearances.every((c) => c.pass) },
@@ -873,16 +1005,21 @@ export function computeM4DualReport(inputs: M4DualInputs = DEFAULT_M4_DUAL_INPUT
     { id: 'drop', label: 'Tụt cóc kép ≤ 2 mm', value: `${perf.ratchet.dropMm} mm`, pass: perf.ratchet.passDrop2mm },
     { id: 'spool', label: 'Rãnh tang một lớp đủ rộng (L / E)', value: `${perf.spool.liftWidthNeedMm}/${perf.spool.liftWidthMm} · ${perf.spool.extendWidthNeedMm}/${perf.spool.extendWidthMm} mm`, pass: perf.spool.pass },
     { id: 'oneway', label: 'Đối chứng: 2 ổ một chiều song song đạt yêu cầu?', value: `${oneWay.filter((o) => o.meetsRequirement).length}/16 tổ hợp đạt`, pass: oneWay.every((o) => !o.meetsRequirement) },
+    { id: 'time', label: `Cơ cấu leo ≤ ${budgetMechSec} s (ngân sách ${M4_CLIMB_BUDGET.totalSec} s trừ ~${M4_CLIMB_BUDGET.approachSecEstimate} s chạy tới xà)`, value: `${perf.cycleSec} s ở ${inputs.motorRpmLift} rpm · ${slowRpmCycle} s ở 70 rpm`, pass: perf.cycleSec <= budgetMechSec && slowRpmCycle <= budgetMechSec },
+    { id: 'overrun', label: 'Trôi sau công tắc ≤ khe tới cữ cứng (cả 2 phương án)', value: endStops.variants.map((v) => `${v.overrunTopFullSpeedMm}/${v.switchGapToStopMm} mm`).join(' · '), pass: endStops.variants.every((v) => v.passOverrun) },
+    { id: 'stallTop', label: 'Kẹt ở đỉnh khi mọi lớp điện hỏng: dây E ≤ mức thử neo', value: `${endStops.stallTopCableN} / ${endStops.spec.anchorTestN} N`, pass: endStops.stallTopPass },
   ];
 
   const warnings: string[] = [
-    `Nâng 11:1 chậm: ${perf.lift.speedMmS} mm/s, ${inputs.strokeMm} mm mất ${perf.lift.timeSec} s ở ${inputs.motorRpmLift} rpm có tải (cả lượt ≈ ${perf.cycleSec} s). Nếu mốc về xà cần leo ≤ 20 s thì phải đổi chiến thuật hoặc tỷ số.`,
-    `Khối lượng tăng ${mass.netG > 0 ? '+' : ''}${mass.netG} g so với tời 8:1 (B); xe đang FAIL trần nội bộ 2.400 g, phải bù ở cụm khác.`,
-    'Mô-men khả dụng TT 1:90 (0,75 kgf·cm), rpm có tải, hiệu suất 0,95/cặp, mô-men hãm hành tinh 10 N·mm đều là GIẢ ĐỊNH — phải bench.',
+    `Duỗi 1:1 dư lực chỉ ${perf.extend.reserve}× (sát SF2): nếu cụm ống trong + móc nặng hơn hoặc má trượt cản hơn 3,25 N thì duỗi không đạt SF2. Đo lực kéo cột ở coupon trước khi chốt.`,
+    `Đáy hành trình: nếu thiếu công tắc đáy, M4 kẹt qua 8:1 kéo mỗi nhánh dây L ~${endStops.stallBottomBranchN} N, vượt mức thử neo ${endStops.spec.anchorTestN} N.`,
+    'Phương án diode nối tiếp M4 CHỜ BTC (có thể bị tính là mạch thêm). Nếu không được, dùng công tắc/cảm biến vào cổng ThingBot (phần mềm cắt).',
+    `Khối lượng ${mass.netG > 0 ? '+' : ''}${mass.netG} g so với tời 8:1 (B), đã gồm công tắc, diode, đệm và dây; xe đang FAIL trần nội bộ 2.400 g.`,
+    'Mô-men khả dụng và mô-men kẹt TT 1:90, rpm có tải, hiệu suất 0,95/cặp, mô-men hãm hành tinh 10 N·mm, thời gian trôi 40 ms đều là GIẢ ĐỊNH — phải bench.',
     'Bỏ lò xo trợ duỗi QA5 (6,8 N): nếu giữ, pha duỗi thành tải kéo ngược và cần lắc bật khỏi nhánh A.',
-    'Cóc 18T dời từ X=18 sang X[−3,2] để nhường lớp bánh 66T và tấm trong; tay cam S5 và thanh khóa cơ phải dời theo.',
+    'Cóc 18T dời từ X=18 sang X[−3,2] để nhường lớp bánh 64T và tấm trong; tay cam S5 và thanh khóa cơ phải dời theo.',
     'Giữ KHÓA LEO: Nước = FAIL, Đất 430 còn BLOCKED (định nghĩa cao độ).',
   ];
 
-  return { inputs, perf, clearances, stringCheck, oneWay, mass, selector: sel, checks, warnings, allPass: checks.every((c) => c.pass) };
+  return { inputs, perf, clearances, stringCheck, oneWay, mass, endStops, selector: sel, checks, warnings, allPass: checks.every((c) => c.pass) };
 }

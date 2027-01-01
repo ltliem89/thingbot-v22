@@ -59,22 +59,24 @@ chỉ leo Đất, khóa Nước. Coupon/bench: `coupon/BENCH-COUPON.md`.
 | 2.13 | Ratchet 24T nhôm Ø36 + **2 pawl thép dày 3** + lò xo/pivot | 1 bộ | +1 pawl | CHƯA GIÁ — khảo sát VN/gia công | Pawl bắt buộc thép, ăn răng ≥2,5, 2 pawl lệch nửa bước 7,5°, tụt mục tiêu ≤1,15 ở C6 |
 | 2.14 | Cáp tời Ø1,5–2 + ferrule, neo cáp | 1 bộ | +1 đoạn cáp | CHƯA GIÁ — khảo sát VN | Tang r13 mặt quấn ≥18, rãnh bước ≥2,2, quấn một lớp, neo ≥40 N ở C6; uốn cáp R≥5 |
 
-### 2b. Hộp số M4 hai tỷ số QA10 (đề xuất 01/01/2027, chưa duyệt mua)
+### 2b. Hộp số M4 hai tỷ số QA10 (đề xuất 01–02/01/2027, chưa duyệt mua)
 
-Duỗi 4:1, đảo chiều nâng 11:1, chọn số bằng cần lắc theo chiều quay (`docs/HOP-SO-M4-4-11.md`).
-Nếu duyệt, nhóm này **thay** truyền 20T→80T (puly 80T ở 2.11) và **bỏ lò xo trợ duỗi**. Ghi chú 2.12
-"không đặt bánh răng M4/POM của v22" vẫn áp dụng cho tới khi Liêm duyệt phương án này.
+Duỗi 1:1, đảo chiều nâng 8:1, chọn số bằng cần lắc theo chiều quay, chặn hai đầu hành trình
+(`docs/HOP-SO-M4-1-8.md`). Nếu duyệt, nhóm này **thay** truyền 20T→80T (puly 80T ở 2.11) và **bỏ lò xo trợ
+duỗi**. Ghi chú 2.12 "không đặt bánh răng M4/POM của v22" vẫn áp dụng cho tới khi Liêm duyệt phương án này.
 
 | # | Hạng mục (thông số phải xác nhận) | Lắp | Dự phòng | Nguồn/giá đã thấy | Xác nhận / cổng |
 |---|---|---:|---:|---|---|
-| 2b.1 | Bánh răng thép m0,8 18T lỗ Ø5 (mặt trời trên trục M4; A2) | 2 | +1 | CHƯA GIÁ — khảo sát VN | m=0,8 thật (không lấy 32DP), α=20°, vít trí M3 |
-| 2b.2 | Bánh răng POM m0,8: 24T rộng 13 (hành tinh), 36T ×2 (A1, tang A), 54T (B1) | 4 | +1 mỗi loại | CHƯA GIÁ — khảo sát VN | Lỗ Ø5 (hành tinh lỗ Ø4 có bạc), OD 54T = 44,8 |
-| 2b.3 | Cặp m0,6: 18T thép (B2) + 66T POM rộng 8 (tang B) | 1 cặp | +1 cặp | CHƯA GIÁ — khảo sát VN | Cặp chịu tải nặng nhất (10 MPa / 20 MPa), bắt buộc coupon C6 ở SF2 |
+| 2b.1 | Bánh răng thép m0,8 18T lỗ Ø5 (mặt trời trên trục M4) | 1 | +1 | CHƯA GIÁ — khảo sát VN | m=0,8 thật (không lấy 32DP), α=20°, vít trí M3 |
+| 2b.2 | Bánh răng POM m0,8: 24T rộng 13 (hành tinh), 18T (A1), 36T ×2 (A2, tang A), 45T (B1) | 5 | +1 mỗi loại | CHƯA GIÁ — khảo sát VN | Lỗ Ø5 (hành tinh lỗ Ø4 có bạc), OD 45T = 37,6 |
+| 2b.3 | Cặp m0,6: 20T thép (B2) + 64T POM rộng 8 (tang B) | 1 cặp | +1 cặp | CHƯA GIÁ — khảo sát VN | Cặp chịu tải nặng nhất (10,4 / 20 MPa), bắt buộc coupon ở SF2 |
 | 2b.4 | Ổ bi 685ZZ 5×11×5 (2 trục bậc A, B) | 4 | +2 | CHƯA GIÁ — khảo sát VN | Đúng mã, ổ ngoài lắp trên gối post_left |
 | 2b.5 | Trục thép Ø5 L30,5 (A), L44 (B); chốt Ø4 L16 (hành tinh) | 1 bộ | +1 bộ | CHƯA GIÁ — khảo sát VN | Thẳng, mặt phẳng khóa bánh răng |
 | 2b.6 | Long đen sóng nhỏ hãm hành tinh (~10 N·mm) + bi chặn cần lắc | 1 bộ | +2 | CHƯA GIÁ — khảo sát VN | Đo mô-men hãm thật bằng lực kế trên coupon |
 | 2b.7 | Puly 625ZZ đỉnh ống ngoài + khuyên dẫn POM cho dây E | 1 bộ | +1 | CHƯA GIÁ — khảo sát VN | Dây E không cọ mép ống, góc lệch dây ≤5° |
-
+| 2b.8 | Công tắc hành trình mini cần lăn, loại **thường đóng (NC)**: đỉnh, đáy, báo trước 25 mm | 3 | +2 | CHƯA GIÁ — khảo sát VN | Tiếp điểm chịu dòng M4 (đo dòng kẹt TT); 30/30 lần cắt đúng, trôi ≤ 6 mm |
+| 2b.9 | Diode Schottky SS34 (3 A, 40 V) song song công tắc đỉnh/đáy | 2 | +2 | CHƯA GIÁ — khảo sát VN | **CHỜ BTC** (có thể tính là mạch thêm); không được thì bỏ, dùng cổng cảm biến ThingBot |
+| 2b.10 | Đệm TPU 95A dày 4 cho cữ cứng đỉnh/đáy cột | 2 | +2 | In TPU | Nén tối đa 2 mm, không nứt sau 30 lần chạm |
 
 ## 3. Vật liệu in / tấm / tự chế dài (bàn 350, vùng 330)
 

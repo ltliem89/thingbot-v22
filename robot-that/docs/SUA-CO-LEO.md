@@ -87,9 +87,9 @@ với tay 230 mm; chưa có quỹ đạo CAD thì mục này chưa PASS.
 
 Lỗi cũ: WP2 không trục nối tang, tang r15 dự trữ 1,36×.
 
-> **Cập nhật 01/01/2027 (QA10):** đề xuất thay truyền 20T→80T 4:1 bằng hộp số hai tỷ số chọn theo
-> chiều quay: duỗi 4:1, đảo chiều nâng xe 11:1, tang hai bậc dây liên tục, bỏ lò xo trợ duỗi. Dự trữ
-> mô-men nâng từ ~1,1–1,6× lên ~3,1×, nhưng nâng 254 mm mất ~43,6 s ở 90 rpm. Xem `HOP-SO-M4-4-11.md`.
+> **Cập nhật 01–02/01/2027 (QA10):** đề xuất thay truyền 20T→80T 4:1 bằng hộp số hai tỷ số chọn theo
+> chiều quay: duỗi 1:1, đảo chiều nâng xe 8:1, tang hai bậc dây liên tục, bỏ lò xo trợ duỗi, chặn hai đầu
+> hành trình bằng cữ đệm + công tắc. Cơ cấu leo ~15,5 s ở 90 rpm, dự trữ nâng 2,25×. Xem `HOP-SO-M4-1-8.md`.
 
 ### 2.1 Bố trí trục (không chi tiết lơ lửng)
 

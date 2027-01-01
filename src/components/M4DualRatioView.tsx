@@ -8,6 +8,7 @@ import {
   M4_DUAL_SEQUENCE,
   M4_DUAL_SPEC,
   computeM4DualReport,
+  M4_END_STOP_SPEC,
   pitchR,
   simulateM4DualClimb,
   tipR,
@@ -22,10 +23,12 @@ type ViewMode = 'gearbox' | 'robot';
 
 const PHASE_LABEL: Record<M4DualSimFrame['phase'], string> = {
   S5_NHAC: 'S5 nhấc lẫy',
-  DUOI: 'Duỗi cột · nhánh A 4:1',
+  DUOI: 'Duỗi cột · nhánh A 1:1',
+  DUOI_CHAM: 'Duỗi chậm 25 mm cuối (công tắc báo trước)',
   S5_THA: 'S5 thả lẫy',
   CHUYEN_SO: 'Đảo chiều · cần lắc chuyển số',
-  NANG: 'Nâng xe · nhánh B 11:1',
+  HA_MOC: 'Móc hạ tựa xà · nhánh B 8:1',
+  NANG: 'Nâng xe · nhánh B 8:1',
   GIU: 'Giữ trên cóc kép',
 };
 
@@ -67,10 +70,10 @@ function GearLayoutSvg({ frame, layout }: { frame: M4DualSimFrame; layout: Retur
       <line x1={sx(layout.O[1])} y1={sy(layout.O[0])} x2={sx(Q[1])} y2={sy(Q[0])} stroke="#7c3aed" strokeWidth={2.2} strokeLinecap="round" />
       {gear(Q, G.planet, '#f59e0b', frame.engagedPath !== null, 'pl')}
       <text x={sx(layout.A[1])} y={sy(layout.A[0]) + tipR(G.a1) + 5} fontSize={4.5} textAnchor="middle" fill="#15803d">
-        A · 4:1 (duỗi)
+        A · 1:1 (duỗi)
       </text>
       <text x={sx(layout.B[1])} y={sy(layout.B[0]) - tipR(G.b1) - 2} fontSize={4.5} textAnchor="middle" fill="#b91c1c">
-        B · 11:1 (nâng)
+        B · 8:1 (nâng)
       </text>
       <text x={sx(layout.D[1])} y={sy(layout.D[0]) + tipR(G.gDB) + 5} fontSize={4.5} textAnchor="middle" fill="#0f172a">
         Tang
@@ -196,7 +199,7 @@ export function M4DualRatioView() {
     <div className="grid h-full grid-cols-1 gap-3 p-3 lg:grid-cols-[1fr_420px]">
       <div className="flex min-h-0 flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs">
-          <span className="font-bold text-slate-900">QA10 · Hộp số M4 hai tỷ số</span>
+          <span className="font-bold text-slate-900">QA10 · Hộp số M4 duỗi 1:1 / nâng 8:1</span>
           <span className={`rounded px-1.5 py-0.5 font-semibold ${report.allPass ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}`}>
             {report.allPass ? 'Đạt trên giấy' : 'Có mục FAIL'}
           </span>
@@ -264,7 +267,8 @@ export function M4DualRatioView() {
                 ['robotMassKg', 'Khối lượng xe (kg)', 0.001],
                 ['motorRpmExtend', 'rpm M4 khi duỗi', 1],
                 ['motorRpmLift', 'rpm M4 khi nâng', 1],
-                ['strokeMm', 'Hành trình (mm)', 1],
+                ['extendToBarMm', 'Duỗi tới vượt xà (mm)', 1],
+                ['liftClearanceMm', 'Nâng xe hở sàn (mm)', 1],
                 ['availableTorqueNm', 'Mô-men TT khả dụng (N·m)', 0.001],
                 ['accelMS2', 'Gia tốc nâng (m/s²)', 0.1],
               ] as [keyof M4DualInputs, string, number][]
@@ -296,11 +300,12 @@ export function M4DualRatioView() {
               <tr><td className="font-sans">Mô-men M4 (động)</td><td className="text-right">{p.extend.motorTorqueDynamicNm}</td><td className="text-right">{p.lift.motorTorqueDynamicNm}</td></tr>
               <tr><td className="font-sans">Dự trữ / SF2</td><td className="text-right">{p.extend.reserve}× {p.extend.passSf ? '✓' : '✗'}</td><td className="text-right">{p.lift.reserve}× {p.lift.passSf ? '✓' : '✗'}</td></tr>
               <tr><td className="font-sans">Tốc độ</td><td className="text-right">{p.extend.speedMmS} mm/s</td><td className="text-right">{p.lift.speedMmS} mm/s</td></tr>
-              <tr><td className="font-sans">Thời gian {inputs.strokeMm} mm</td><td className="text-right">{p.extend.timeSec} s</td><td className="text-right">{p.lift.timeSec} s</td></tr>
+              <tr><td className="font-sans">Quãng</td><td className="text-right">{inputs.extendToBarMm} mm</td><td className="text-right">{inputs.hookSettleMm}+{inputs.liftClearanceMm} mm</td></tr>
+              <tr><td className="font-sans">Thời gian</td><td className="text-right">{p.extend.timeSec} s</td><td className="text-right">{p.lift.timeSec} s</td></tr>
             </tbody>
           </table>
           <div className="mt-2 rounded bg-slate-50 p-2 text-[11px] text-slate-700">
-            Đối chứng nâng bằng 4:1: dự trữ {p.compareLiftAt4.reserve}× ({p.compareLiftAt4.passSf ? 'đạt' : 'không đạt'} SF2), {p.compareLiftAt4.timeSec} s. Cả lượt 4/11 ≈ {p.cycleSec} s, chuyển số {p.shift.shiftSec} s qua góc lắc {p.shift.armSwingDeg}°.
+            Đối chứng nâng bằng {p.compareLiftAtExtendRatio.ratio}:1: dự trữ {p.compareLiftAtExtendRatio.reserve}× ({p.compareLiftAtExtendRatio.passSf ? 'đạt' : 'không đạt'} SF2). Cả lượt cơ cấu ≈ {p.cycleSec} s, chuyển số {p.shift.shiftSec} s qua góc lắc {p.shift.armSwingDeg}°.
           </div>
         </section>
 
@@ -313,6 +318,35 @@ export function M4DualRatioView() {
                 <span className="flex-1 text-slate-700">{c.label}</span>
                 <span className="max-w-[45%] text-right font-mono text-[10.5px] text-slate-500">{c.value}</span>
               </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="rounded-lg border border-slate-300 bg-white p-3">
+          <div className="mb-2 font-semibold text-slate-900">Chặn hai đầu hành trình</div>
+          <ol className="mb-2 list-decimal space-y-1 pl-4 text-slate-700">
+            <li>Cữ cứng có đệm TPU ở đỉnh và đáy cột (nén tối đa {M4_END_STOP_SPEC.bumperCompressMm} mm).</li>
+            <li>{M4_END_STOP_SPEC.switchType}, đặt {M4_END_STOP_SPEC.switchGapToStopMm} mm trước cữ.</li>
+            <li>Công tắc báo trước {inputs.slowZoneMm} mm dưới đỉnh: code giảm tốc móc {report.endStops.topSpeedMmS} → {report.endStops.topSlowSpeedMmS} mm/s.</li>
+          </ol>
+          <table className="w-full text-[11px]">
+            <thead className="text-slate-500">
+              <tr><th className="text-left font-medium">Phương án cắt</th><th className="text-right font-medium">Trôi đỉnh</th><th className="text-right font-medium">Trôi đáy</th></tr>
+            </thead>
+            <tbody>
+              {report.endStops.variants.map((v) => (
+                <tr key={v.variant}>
+                  <td className="text-slate-700">{v.label}<div className="text-[10px] text-amber-700">{v.rulesStatus}</div></td>
+                  <td className="text-right font-mono">{v.overrunTopFullSpeedMm} mm</td>
+                  <td className="text-right font-mono">{v.overrunBottomMm} mm</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="mt-1 text-[10.5px] text-slate-500">Diode: {M4_END_STOP_SPEC.diode}.</div>
+          <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-700">
+            {report.endStops.notes.map((n) => (
+              <li key={n}>{n}</li>
             ))}
           </ul>
         </section>

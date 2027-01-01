@@ -1,5 +1,5 @@
 /**
- * QA10 · Dựng 3D hộp số M4 hai tỷ số (duỗi 4:1 / nâng 11:1) chọn theo chiều quay.
+ * QA10 · Dựng 3D hộp số M4 hai tỷ số (duỗi 1:1 / nâng 8:1) chọn theo chiều quay.
  * Hệ tọa độ robot F1 (mm): trục quay song song X, mặt phẳng bánh răng Y–Z.
  * Vị trí tâm lấy từ solveM4DualLayout() — không gõ tay tọa độ.
  */
@@ -113,7 +113,7 @@ export function buildM4DualGearbox(): M4DualGearboxHandle {
   armPivot.add(planetHolder);
   group.add(armPivot);
 
-  // --- Trục bậc A (A1 36T + A2 18T) ---
+  // --- Trục bậc A (A1 18T + A2 36T) ---
   const aPivot = at(new THREE.Group(), L.A);
   const a1 = track(spurGear(G.a1, mats.pomA));
   a1.position.x = midX(G.a1);
@@ -122,7 +122,7 @@ export function buildM4DualGearbox(): M4DualGearboxHandle {
   aPivot.add(a1, a2, track(rodX(2.5, S.shaftAX[0], S.shaftAX[1], mats.steel)));
   group.add(aPivot);
 
-  // --- Trục bậc B (B1 54T + B2 18T m0.6) ---
+  // --- Trục bậc B (B1 45T + B2 20T m0.6) ---
   const bPivot = at(new THREE.Group(), L.B);
   const b1 = track(spurGear(G.b1, mats.pomB));
   b1.position.x = midX(G.b1);
@@ -131,7 +131,7 @@ export function buildM4DualGearbox(): M4DualGearboxHandle {
   bPivot.add(b1, b2, track(rodX(2.5, S.shaftBX[0], S.shaftBX[1], mats.steel)));
   group.add(bPivot);
 
-  // --- Trục tang: 36T (A), 66T (B), cóc 18T, rãnh L r13 & rãnh E r6,2 ---
+  // --- Trục tang: 36T (A), 64T (B), cóc 18T, rãnh L r13 & rãnh E r6,2 ---
   const drumPivot = at(new THREE.Group(), L.D);
   drumPivot.name = 'qa10_drum';
   const gda = track(spurGear(G.gDA, mats.pomA));
@@ -189,7 +189,7 @@ export function buildM4DualGearbox(): M4DualGearboxHandle {
   const applyFrame: M4DualGearboxHandle['applyFrame'] = (f) => {
     const drum = f.drumAngleDeg * DEG;
     drumPivot.rotation.x = drum;
-    // Hai trục bậc luôn ăn với tang: ω_A = −ω_tang·36/18, ω_B = −ω_tang·66/18
+    // Hai trục bậc luôn ăn với tang: ω_A = −ω_tang·z_GDA/z_A2, ω_B = −ω_tang·z_GDB/z_B2
     const aAng = -drum * (G.gDA.teeth / G.a2.teeth);
     const bAng = -drum * (G.gDB.teeth / G.b2.teeth);
     aPivot.rotation.x = aAng;
